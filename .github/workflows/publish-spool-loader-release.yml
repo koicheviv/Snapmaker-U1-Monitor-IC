@@ -1,0 +1,49 @@
+name: Publish Spool Loader NFC 0.2.4
+
+on:
+  push:
+    branches:
+      - publish/spool-loader-v0.2.4
+    paths:
+      - SpoolLoaderNFC.apk.b64
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Decode verified APK
+        run: |
+          base64 --decode SpoolLoaderNFC.apk.b64 > SpoolLoaderNFC.apk
+          test -s SpoolLoaderNFC.apk
+          test "$(sha256sum SpoolLoaderNFC.apk | cut -d' ' -f1)" = "07b7facacfaf4ba378ae17ef8933a738dca21ff3a433df6d2d75916c4f95e941"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Verify APK signature and package
+        run: |
+          sdkmanager 'build-tools;35.0.0' 'platforms;android-35'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SpoolLoaderNFC.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging SpoolLoaderNFC.apk | grep -E "package: name='com.example.spoolnfc'.*versionCode='42'.*versionName='0.2.4'"
+      - name: Publish official release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.4
+          target_commitish: master
+          name: Spool Loader NFC 0.2.4
+          body: |
+            Spool Loader NFC 0.2.4
+
+            - Version code: 42
+            - APK signature verified against the persistent GitHub Actions signing key.
+            - Screen and printer operation logic unchanged from 0.2.3.
+          draft: false
+          prerelease: false
+          make_latest: false
+          files: SpoolLoaderNFC.apk
+          fail_on_unmatched_files: true
