@@ -1,0 +1,58 @@
+name: Publish Spool Loader NFC 0.3.7 to v1.0.0 release
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - ".github/workflows/publish-spool-loader-0.3.7.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-spool-loader-nfc-v1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the verified 0.3.7 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/koicheviv/test/releases/download/v0.3.7/SpoolLoaderNFC.apk" \
+            --output SpoolLoaderNFC.apk
+          test -s SpoolLoaderNFC.apk
+
+      - name: Verify APK SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ceff1a88e22221391d81a243da4a4cb9174f92f3763c577bfb76a6a58f92f522  SpoolLoaderNFC.apk" | sha256sum --check
+
+      - name: Replace SpoolLoaderNFC.apk in the existing v1.0.0 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" SpoolLoaderNFC.apk \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify the replacement asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[] | select(.name == "SpoolLoaderNFC.apk") | [.name, .size, .digest] | @tsv'
+          digest="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets[] | select(.name == "SpoolLoaderNFC.apk") | .digest')"
+          test "$digest" = "sha256:ceff1a88e22221391d81a243da4a4cb9174f92f3763c577bfb76a6a58f92f522"
