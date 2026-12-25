@@ -1,0 +1,58 @@
+name: Publish filament catalog to v1.0.0 release
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "filament-catalog/manifest.json"
+      - "filament-catalog/filament_catalog.min.json"
+      - ".github/workflows/publish-filament-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-filament-catalog-v1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify catalog files exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s filament-catalog/manifest.json
+          test -s filament-catalog/filament_catalog.min.json
+          echo "Both catalog files are present."
+
+      - name: Upload catalog files to the fixed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" \
+            filament-catalog/manifest.json \
+            filament-catalog/filament_catalog.min.json \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          printf '%s\n' "$assets" | grep -Fx "manifest.json"
+          printf '%s\n' "$assets" | grep -Fx "filament_catalog.min.json"
+          echo "Release assets verified."
