@@ -1,5 +1,7 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
 
+# Re-trigger packaging after repository signing secrets were configured.
+
 on:
   push:
     branches:
