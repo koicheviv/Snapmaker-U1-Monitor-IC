@@ -4,11 +4,13 @@
 
 ## Current versions and source
 - Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
-- Last published test prerelease: **1.1.1-rc.1**, app version 1.1.1 / code 3. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
-- Current source HEAD: `362d913f16c6122e23dcb259a3bee060eb996893`; app version **1.1.2**, Android `versionCode=4`.
-- Run `52181003152` uses commit `9e7dc15...` and is in progress; it tests the corrected Release/tag HTTP-status guard.
-- Run `52181108640` uses commit `362d913...` and is queued behind run 24; it includes the Android API-level warning fix.
-- Intended test Release tag: `v1.1.2-rc.3`. Direct GitHub REST checks returned 404 for both the Release and tag at last verification. Never overwrite an existing Release/tag.
+- Last published prior test prerelease: **1.1.1-rc.1**, app version 1.1.1 / code 3.
+- Published current test prerelease: **1.1.2-rc.3**, app version 1.1.2 / code 4. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.3
+- Published APK source commit: `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`; APK `Snapmaker-U1-Monitor-IC-Android-1.1.2.apk`; 21,877,474 bytes; SHA-256 `e8d24270d3d70683bc70bb05411596b3b53386b274d68a99ce740f93a37251a1`.
+- Direct APK: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.2-rc.3/Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
+- Current source HEAD: `362d913f16c6122e23dcb259a3bee060eb996893`. Run `52181108640` built and signed this commit successfully, but its publisher correctly refused to overwrite existing `v1.1.2-rc.3`. Its source archive is retained as Actions artifact ID `18005780177`.
+- Run `52181003152` succeeded fully: build, signature/permission/package validation and direct Release asset creation.
+- Run `52181108640` ended with Publisher step exit 1 only because `v1.1.2-rc.3` already exists from successful run 24. This is expected duplicate-publication protection, not an APK compilation error.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
@@ -31,6 +33,6 @@
 - Stable 1.1.2 must not be published until real-U1 physical verification passes.
 
 ## Next tasks
-- Verify runs 24 and 25. Run 24 must pass the corrected HTTP 200/404 tag checks and publish signed APK to `v1.1.2-rc.3`; run 25 must verify API analyzer guards. Verify final Release asset name, size and digest.
 - Install test APK over 1.1.1-rc.1; do not uninstall. Test screen retention while printing, 15-minute idle timer, Device Admin activation and auto-lock, camera stop/resume at deadline/unlock, camera flicker/layout, lamp, Settings > Check version and all prior U1 behavior.
+- Current branch contains a small source update after rc.3 to guard `LongVersionCode` with `OperatingSystem.IsAndroidVersionAtLeast(28)`; run 25 proved it compiles and signs. If a new test Release is needed, use a fresh unique tag and do not alter rc.3.
 - After physical tests pass, publish stable `v1.1.2` as a new Release; preserve all previous Releases and assets.
