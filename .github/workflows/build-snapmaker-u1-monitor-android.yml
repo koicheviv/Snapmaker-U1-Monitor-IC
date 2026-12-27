@@ -205,11 +205,31 @@ jobs:
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
             throw "Verified APK is missing; refusing to publish."
           }
-          if (gh release view $releaseTag --repo $repo 2>$null) {
+          # Query the GitHub REST API explicitly and inspect HTTP status codes.
+          # Do not use a native gh command as a PowerShell truthy/falsy expression:
+          # its 404 error text can be treated as a non-empty (true) output value.
+          $apiHeaders = @{
+            Accept = "application/vnd.github+json"
+            Authorization = "Bearer $env:GH_TOKEN"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+
+          $releaseProbe = Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/releases/tags/$releaseTag" -Headers $apiHeaders -Method Get -SkipHttpErrorCheck -ErrorAction Stop
+          $releaseStatus = [int]$releaseProbe.StatusCode
+          if ($releaseStatus -eq 200) {
             throw "Release $releaseTag already exists. Refusing to overwrite an existing Release or asset."
           }
-          if (gh api "repos/$repo/git/ref/tags/$releaseTag" 2>$null) {
+          if ($releaseStatus -ne 404) {
+            throw "Unable to verify Release absence for $releaseTag; GitHub returned HTTP $releaseStatus."
+          }
+
+          $tagProbe = Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/git/ref/tags/$releaseTag" -Headers $apiHeaders -Method Get -SkipHttpErrorCheck -ErrorAction Stop
+          $tagStatus = [int]$tagProbe.StatusCode
+          if ($tagStatus -eq 200) {
             throw "Tag $releaseTag already exists. Refusing to alter it."
+          }
+          if ($tagStatus -ne 404) {
+            throw "Unable to verify tag absence for $releaseTag; GitHub returned HTTP $tagStatus."
           }
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           $releaseNotes = @(
