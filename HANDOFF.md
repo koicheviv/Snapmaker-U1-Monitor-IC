@@ -36,3 +36,12 @@
 - Install test APK over 1.1.1-rc.1; do not uninstall. Test screen retention while printing, 15-minute idle timer, Device Admin activation and auto-lock, camera stop/resume at deadline/unlock, camera flicker/layout, lamp, Settings > Check version and all prior U1 behavior.
 - Current branch contains a small source update after rc.3 to guard `LongVersionCode` with `OperatingSystem.IsAndroidVersionAtLeast(28)`; run 25 proved it compiles and signs. If a new test Release is needed, use a fresh unique tag and do not alter rc.3.
 - After physical tests pass, publish stable `v1.1.2` as a new Release; preserve all previous Releases and assets.
+
+
+## 2026-12-28 — RC update test preparation
+- Preparation baseline: branch `work/rc4-update-test`, source HEAD `beacf250ec98a85d80215473f53501371e9bd593`.
+- New test package target: app version `1.1.2`, Android versionCode `5`, prerelease tag `v1.1.2-rc.4`. It must be published as a prerelease only; do not mark it stable.
+- The regular **Check version** path remains stable-only. A separate, user-triggered **Check test version (RC)** path is added for explicit prerelease update testing. Both use the same APK size, SHA-256, package identity and version validation; no automatic/background update check is introduced.
+- Keep package ID and signing certificate unchanged so the Android installer can perform an in-place update from a previously installed Monitor build.
+- The RC4 workflow must use a fresh tag and must refuse to overwrite any existing Release or asset. Preserve `v1.1.2-rc.3`, `v1.1.1-rc.1`, `v1.1.0`, and the historical releases.
+- After CI completes, record the exact run, release URL, APK size/SHA-256, signer fingerprint, source archive artifact and outcome below. Do not publish stable `v1.1.2` until the required real-U1 verification is complete.
