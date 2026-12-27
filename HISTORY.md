@@ -283,3 +283,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Duplicate attempt run `52184552040` built and signed successfully but failed at Publisher because RC4 already existed. Existing Release/asset were preserved. Its source archive artifact ID is `18005772167`.
 - Updated public default-branch README (docs-only commit `27d150a998f2ed45424b6ef8d5e4f0e7872fe51b`) and feature-branch README (docs-only commit `dc9701e1d34d8b4e8a6a923fdf9908bf57780128`) to link RC4. No application source was merged into `master`.
 - Stable latest remains `v1.1.0`. RC4 is a TEST prerelease; stable `v1.1.2` remains blocked on physical U1 verification and user update/install testing.
+
+
+## 2026-12-28 — RC5 follow-up build prepared for actual updater test
+- RC4 (`1.1.2` / versionCode `5`) includes the new manual **Check test version (RC)** option, but previously installed RC1/RC3 builds cannot discover prereleases because their updater was stable-only.
+- Prepared follow-up test package `1.1.2` / versionCode `6`, new tag `v1.1.2-rc.5`, preserving package ID and original signing certificate.
+- Intended test: install RC4 manually over the currently installed version; then use RC4's Settings > **Check test version (RC)** to discover and install RC5 in place. The normal **Check version** path remains stable-only.
+- RC5 is not yet published; build and release verification are pending. Do not overwrite RC4 or any existing release.
