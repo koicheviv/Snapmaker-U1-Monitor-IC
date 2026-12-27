@@ -7,7 +7,8 @@ A lightweight Android companion for monitoring a **Snapmaker U1** over your loca
 ## Download
 
 - **Latest stable release:** [Snapmaker U1 Monitor IC v1.1.0](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0)
-- **Current test build:** [Snapmaker U1 Monitor IC v1.1.2-rc.4 — TEST](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4) (Android versionCode 5)
+- **Current test build:** [Snapmaker U1 Monitor IC v1.1.2-rc.5 — TEST](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.5) (Android versionCode 6)
+- **Previous test build:** [Snapmaker U1 Monitor IC v1.1.2-rc.4 — TEST](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4) (Android versionCode 5)
 - **All releases and test builds:** [GitHub Releases](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
 
 Test prereleases are clearly marked **TEST**. They are intended for validation and should not be confused with stable releases.
