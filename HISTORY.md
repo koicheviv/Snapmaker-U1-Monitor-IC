@@ -308,3 +308,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Current candidate: app version `1.1.4` / Android `versionCode=8`, intended stable tag `v1.1.4`. Signing identity and package ID remain unchanged. The workflow now requires `dotnet test`, explicit Android ARM64 `dotnet build`, and signed `dotnet publish` with warnings treated as errors.
 - CI run `52190372346` for the earlier `1.1.3` / code 7 commit `b76cd4c` is still in progress and may publish its earlier workflow output. Check its actual Release outcome before final reporting; do not overwrite it. CI run `52191061925` for the corrected current candidate is queued.
 - Physical Snapmaker U1 / phone verification has not been performed by the assistant. Report it separately from automated test/build results; do not claim hardware checks passed.
+
+
+## 2026-12-28 — Persist KeepScreenOn idle-session release across app restarts
+- The session latch is now stored in MAUI Preferences under `screen_keep_on_released`. If Android or the user restarts the app after the 15-minute deadline, an observed idle state does not start a fresh 15-minute KeepScreenOn period.
+- The persisted latch is reset when the printer next reports an active `printing` or `paused` session. A successful Device Admin `LockNow()` does not clear it.
+- On startup with the persisted latch set, the app leaves KeepScreenOn released and re-evaluates Device Admin lock eligibility; the normal Android screen timeout remains the fallback when Device Admin is unavailable.
+- Source change commit is recorded below after the GitHub push; app version remains 1.1.4 / Android versionCode 8.

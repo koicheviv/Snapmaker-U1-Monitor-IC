@@ -73,6 +73,7 @@ public partial class MainPage : ContentPage
     private DateTime? _screenLockAtUtc;
     private bool _screenLockRetryPending;
     private bool _keepScreenOnReleased;
+    private const string KeepScreenOnReleasedKey = "screen_keep_on_released";
 
     private AndroidScreenController? _screenController;
     private PrintNotificationManager? _printNotificationManager;
@@ -83,6 +84,12 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         ApplyLanguage();
+
+#if ANDROID
+        // Persist the idle-session latch so restarting the app cannot silently
+        // restart the 15-minute KeepScreenOn period.
+        _keepScreenOnReleased = MauiPreferences.Get(KeepScreenOnReleasedKey, false);
+#endif
 
         _cameraPanelExpanded =
             MauiPreferences.Get(CameraPanelExpandedKey, false);
@@ -418,6 +425,16 @@ public partial class MainPage : ContentPage
     {
         _cameraActivityResumed = false;
         StopCameraMonitoring();
+    }
+
+    private void SetKeepScreenOnReleased(bool released)
+    {
+        if (_keepScreenOnReleased == released)
+            return;
+
+        _keepScreenOnReleased = released;
+        MauiPreferences.Set(KeepScreenOnReleasedKey, released);
+        Diagnostics.Log("KEEP_SCREEN_ON SESSION RELEASED: " + released);
     }
 
     private void StartCameraMonitoring()
@@ -1977,7 +1994,7 @@ public partial class MainPage : ContentPage
                 if (printIsActive)
                 {
                     _printWasActive = true;
-                    _keepScreenOnReleased = false;
+                    SetKeepScreenOnReleased(false);
                     keepScreenOn = true;
                 }
                 else
@@ -1987,7 +2004,7 @@ public partial class MainPage : ContentPage
                     // or "idle" instead of the terminal state; without this branch
                     // the screen-lock timer would never be initialized.
                     _screenLockRetryPending = false;
-                    _keepScreenOnReleased = false;
+                    SetKeepScreenOnReleased(false);
                     _screenLockAtUtc =
                         ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
 
@@ -2010,14 +2027,14 @@ public partial class MainPage : ContentPage
                 _printWasActive = true;
                 _screenLockAtUtc = null;
                 _screenLockRetryPending = false;
-                _keepScreenOnReleased = false;
+                SetKeepScreenOnReleased(false);
                 keepScreenOn = true;
             }
             else if (_printWasActive)
             {
                 _printWasActive = false;
                 _screenLockRetryPending = false;
-                _keepScreenOnReleased = false;
+                SetKeepScreenOnReleased(false);
 
                 _screenLockAtUtc =
                     ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
@@ -2071,7 +2088,7 @@ public partial class MainPage : ContentPage
             {
                 // Release the KeepScreenOn request for the rest of this idle session.
                 // This stays true even after a successful Device Admin LockNow().
-                _keepScreenOnReleased = true;
+                SetKeepScreenOnReleased(true);
                 _screenLockRetryPending = true;
 
                 // Stop both the 1.5-second snapshots and the 10-second
