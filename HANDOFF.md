@@ -98,3 +98,6 @@ Add a collapsible **CAMERA** panel to the Standard Android main monitor screen o
 - Added a Windows GitHub Actions .NET MAUI Android build-check workflow. This project is .NET MAUI, so the build check uses `dotnet build`, not Gradle. No unit-test project exists in the repository.
 - Current feature branch code is not merged to `master`. No signed APK has been verified, no physical U1 camera/LED test has been completed, and no new Release has been published.
 - The existing `v1.0.0` Release and both original Monitor APK assets remain unchanged. The LG G2 APK has not been rebuilt or modified.
+- Fixed the >24-hour print-time display in `MainPage.xaml.cs`: elapsed and remaining durations now format using `(int)TimeSpan.TotalHours`, `Minutes`, and `Seconds`, so hours do not wrap at 24.
+- ETA now captures the local current time once, adds the estimated remaining seconds, and displays `HH:mm` for today or `dd.MM HH:mm` when the estimated finish is on a later calendar day.
+- Duration/ETA fix source commit: `83a1b4d74fbdf49b73cc3a5e5fc76752a819134d`. GitHub Actions build run #9 was queued at the time this note was added; its final result and exact source-archive artifact/hash must be recorded after completion.
