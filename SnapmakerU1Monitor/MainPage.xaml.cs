@@ -2,7 +2,9 @@
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Security.Cryptography;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
 using MauiPreferences = Microsoft.Maui.Storage.Preferences;
@@ -44,6 +46,12 @@ public partial class MainPage : ContentPage
     private int _updateCounter;
 
     private readonly ChamberCameraService _chamberCamera = new();
+    private bool _versionCheckInProgress;
+    private const string MonitorReleaseApiUrl =
+        "https://api.github.com/repos/koicheviv/Snapmaker-U1-Monitor-IC/releases?per_page=100";
+    private const string InstalledApkShaKey = "monitor_update_installed_apk_sha256";
+    private const string InstalledApkVersionNameKey = "monitor_update_installed_version_name";
+    private const string InstalledApkVersionCodeKey = "monitor_update_installed_version_code";
     private readonly SemaphoreSlim _cameraFrameGate = new(1, 1);
     private bool _cameraImageAIsVisible = true;
     private const string CameraPanelExpandedKey = "camera_panel_expanded";
@@ -784,21 +792,390 @@ public partial class MainPage : ContentPage
             "OK");
     }
 
+    // =====================================
+    // MANUAL OFFICIAL RELEASE CHECK
+    // Runs only when the user selects Check version in SETTINGS.
+    // =====================================
+
+#if ANDROID
+    private sealed class OfficialMonitorRelease
+    {
+        public string TagName { get; init; } = "";
+        public string DownloadUrl { get; init; } = "";
+        public string Sha256 { get; init; } = "";
+        public long Size { get; init; }
+    }
+
+    private sealed class OfficialMonitorApkInfo
+    {
+        public string VersionName { get; init; } = "";
+        public long VersionCode { get; init; }
+    }
+
+    private static HttpClient CreateMonitorUpdateHttpClient()
+    {
+        var client = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(90)
+        };
+        client.DefaultRequestHeaders.Accept.Add(
+            new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Snapmaker-U1-Monitor-IC");
+        client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        return client;
+    }
+
+    private static string JsonString(JsonElement element, string propertyName)
+    {
+        return element.TryGetProperty(propertyName, out JsonElement value) &&
+               value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
+    }
+
+    private static bool JsonBoolean(JsonElement element, string propertyName, bool defaultValue)
+    {
+        return element.TryGetProperty(propertyName, out JsonElement value) &&
+               (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False)
+            ? value.GetBoolean()
+            : defaultValue;
+    }
+
+    private static bool IsValidSha256(string value)
+    {
+        return value.Length == 64 && value.All(Uri.IsHexDigit);
+    }
+
+    private async Task<OfficialMonitorRelease> GetLatestOfficialMonitorReleaseAsync()
+    {
+        using HttpClient client = CreateMonitorUpdateHttpClient();
+        using HttpResponseMessage response = await client.GetAsync(MonitorReleaseApiUrl);
+        response.EnsureSuccessStatusCode();
+
+        string json = await response.Content.ReadAsStringAsync();
+        using JsonDocument document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GitHub returned an unexpected Releases response.");
+
+        // This repository also contains Spool Loader releases. Select only releases
+        // that contain the Standard Android Monitor APK; ignore drafts and prereleases.
+        foreach (JsonElement release in document.RootElement.EnumerateArray())
+        {
+            if (JsonBoolean(release, "draft", true) ||
+                JsonBoolean(release, "prerelease", false))
+            {
+                continue;
+            }
+
+            if (!release.TryGetProperty("assets", out JsonElement assets) ||
+                assets.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                string name = JsonString(asset, "name");
+                bool standardMonitorApk =
+                    name.StartsWith("Snapmaker-U1-Monitor-IC-Android-", StringComparison.OrdinalIgnoreCase) &&
+                    name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
+                bool originalMonitorApk =
+                    string.Equals(name, "Snapmaker-U1-Monitor-IC-Android.apk", StringComparison.OrdinalIgnoreCase);
+
+                if (!standardMonitorApk && !originalMonitorApk)
+                    continue;
+                if (name.Contains("LG-G2", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string downloadUrl = JsonString(asset, "browser_download_url");
+                string digest = JsonString(asset, "digest");
+                long size = asset.TryGetProperty("size", out JsonElement sizeElement) &&
+                            sizeElement.TryGetInt64(out long parsedSize)
+                    ? parsedSize
+                    : -1L;
+
+                if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out Uri? uri) ||
+                    uri.Scheme != Uri.UriSchemeHttps ||
+                    !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException("The official Monitor APK download URL is invalid.");
+                }
+
+                const string digestPrefix = "sha256:";
+                if (!digest.StartsWith(digestPrefix, StringComparison.OrdinalIgnoreCase) ||
+                    !IsValidSha256(digest.Substring(digestPrefix.Length)))
+                {
+                    throw new InvalidDataException("GitHub did not provide a valid SHA-256 for the official Monitor APK.");
+                }
+
+                if (size <= 0 || size > 150L * 1024L * 1024L)
+                    throw new InvalidDataException("The official Monitor APK size is invalid.");
+
+                return new OfficialMonitorRelease
+                {
+                    TagName = JsonString(release, "tag_name"),
+                    DownloadUrl = downloadUrl,
+                    Sha256 = digest.Substring(digestPrefix.Length).ToLowerInvariant(),
+                    Size = size
+                };
+            }
+        }
+
+        throw new InvalidDataException(
+            "No published stable Snapmaker U1 Monitor Standard Android APK was found in GitHub Releases.");
+    }
+
+    private static OfficialMonitorApkInfo GetInstalledMonitorApkInfo()
+    {
+        Android.Content.Context context = Android.App.Application.Context;
+        Android.Content.PM.PackageManager packageManager =
+            context.PackageManager ?? throw new InvalidOperationException("Android PackageManager is unavailable.");
+
+        Android.Content.PM.PackageInfo packageInfo = packageManager.GetPackageInfo(
+            context.PackageName!,
+            Android.Content.PM.PackageInfoFlags.None);
+
+        long versionCode = Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.P
+            ? packageInfo.LongVersionCode
+            : packageInfo.VersionCode;
+
+        if (string.IsNullOrWhiteSpace(packageInfo.VersionName) || versionCode <= 0)
+            throw new InvalidDataException("Android returned an invalid installed Monitor version.");
+
+        return new OfficialMonitorApkInfo
+        {
+            VersionName = packageInfo.VersionName,
+            VersionCode = versionCode
+        };
+    }
+
+    private static string GetOrCreateInstalledMonitorApkSha256(
+        string installedVersionName,
+        long installedVersionCode)
+    {
+        string cachedSha = MauiPreferences.Get(InstalledApkShaKey, "");
+        string cachedVersionName = MauiPreferences.Get(InstalledApkVersionNameKey, "");
+        long cachedVersionCode = MauiPreferences.Get(InstalledApkVersionCodeKey, -1L);
+
+        if (IsValidSha256(cachedSha) &&
+            cachedVersionName == installedVersionName &&
+            cachedVersionCode == installedVersionCode)
+        {
+            return cachedSha;
+        }
+
+        string installedApkPath = Android.App.Application.Context.PackageCodePath;
+        if (string.IsNullOrWhiteSpace(installedApkPath) || !File.Exists(installedApkPath))
+            throw new IOException("Android could not locate the installed Monitor APK.");
+
+        using FileStream apkStream = File.OpenRead(installedApkPath);
+        string installedSha = Convert.ToHexString(SHA256.HashData(apkStream)).ToLowerInvariant();
+
+        // The first manual check records the installed APK fingerprint locally.
+        MauiPreferences.Set(InstalledApkShaKey, installedSha);
+        MauiPreferences.Set(InstalledApkVersionNameKey, installedVersionName);
+        MauiPreferences.Set(InstalledApkVersionCodeKey, installedVersionCode);
+        return installedSha;
+    }
+
+    private async Task<OfficialMonitorApkInfo> DownloadAndInspectOfficialMonitorApkAsync(
+        OfficialMonitorRelease release)
+    {
+        string temporaryApk = Path.Combine(
+            FileSystem.CacheDirectory,
+            "monitor-official-update-check.apk.tmp");
+
+        if (File.Exists(temporaryApk))
+            File.Delete(temporaryApk);
+
+        try
+        {
+            using HttpClient client = CreateMonitorUpdateHttpClient();
+            using HttpResponseMessage response = await client.GetAsync(
+                release.DownloadUrl,
+                HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+
+            using Stream input = await response.Content.ReadAsStreamAsync();
+            await using (var output = new FileStream(
+                temporaryApk,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                81920,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            using (IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+            {
+                byte[] buffer = new byte[16384];
+                long totalBytes = 0;
+
+                while (true)
+                {
+                    int count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length));
+                    if (count == 0)
+                        break;
+
+                    totalBytes += count;
+                    if (totalBytes > release.Size ||
+                        totalBytes > 150L * 1024L * 1024L)
+                    {
+                        throw new IOException("The downloaded APK is larger than the published file size.");
+                    }
+
+                    hash.AppendData(buffer, 0, count);
+                    await output.WriteAsync(buffer.AsMemory(0, count));
+                }
+
+                await output.FlushAsync();
+
+                if (totalBytes != release.Size)
+                    throw new IOException("The downloaded APK size does not match GitHub asset metadata.");
+
+                string actualSha = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+                if (!actualSha.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The downloaded APK SHA-256 does not match GitHub asset metadata.");
+            }
+
+            Android.Content.Context context = Android.App.Application.Context;
+            Android.Content.PM.PackageManager packageManager =
+                context.PackageManager ?? throw new InvalidOperationException("Android PackageManager is unavailable.");
+            Android.Content.PM.PackageInfo? archiveInfo = packageManager.GetPackageArchiveInfo(
+                temporaryApk,
+                Android.Content.PM.PackageInfoFlags.None);
+
+            if (archiveInfo == null)
+                throw new InvalidDataException("Android could not read the downloaded APK manifest.");
+            if (!string.Equals(context.PackageName, archiveInfo.PackageName, StringComparison.Ordinal))
+                throw new InvalidDataException("The downloaded APK is not Snapmaker U1 Monitor IC.");
+            if (string.IsNullOrWhiteSpace(archiveInfo.VersionName))
+                throw new InvalidDataException("The downloaded APK does not contain an application version.");
+
+            long versionCode = Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.P
+                ? archiveInfo.LongVersionCode
+                : archiveInfo.VersionCode;
+
+            if (versionCode <= 0)
+                throw new InvalidDataException("The downloaded APK contains an invalid versionCode.");
+
+            return new OfficialMonitorApkInfo
+            {
+                VersionName = archiveInfo.VersionName,
+                VersionCode = versionCode
+            };
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryApk))
+                    File.Delete(temporaryApk);
+            }
+            catch (Exception cleanupError)
+            {
+                Diagnostics.LogException("Monitor update-check temporary APK cleanup", cleanupError);
+            }
+        }
+    }
+
+    private async Task CheckOfficialMonitorReleaseAsync()
+    {
+        if (_versionCheckInProgress)
+            return;
+
+        _versionCheckInProgress = true;
+        try
+        {
+            Android.Widget.Toast.MakeText(
+                Android.App.Application.Context,
+                "Checking official Monitor release…",
+                Android.Widget.ToastLength.Short)?.Show();
+
+            OfficialMonitorApkInfo installed = await Task.Run(GetInstalledMonitorApkInfo);
+            string installedSha = await Task.Run(() =>
+                GetOrCreateInstalledMonitorApkSha256(installed.VersionName, installed.VersionCode));
+
+            OfficialMonitorRelease release = await GetLatestOfficialMonitorReleaseAsync();
+
+            if (installedSha.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                await DisplayAlertAsync(
+                    "Snapmaker U1 Monitor IC",
+                    "The installed APK SHA-256 matches the official release."
+                    + Environment.NewLine + "Installed version: " + installed.VersionName
+                    + " (" + installed.VersionCode + ")"
+                    + Environment.NewLine + Environment.NewLine + "You are up to date.",
+                    "Close");
+                return;
+            }
+
+            OfficialMonitorApkInfo available =
+                await DownloadAndInspectOfficialMonitorApkAsync(release);
+
+            if (available.VersionCode > installed.VersionCode)
+            {
+                bool download = await DisplayAlertAsync(
+                    "Monitor update available",
+                    "Installed: " + installed.VersionName + " (" + installed.VersionCode + ")"
+                    + Environment.NewLine + "Available: " + available.VersionName + " (" + available.VersionCode + ")"
+                    + Environment.NewLine + "Release: " + release.TagName
+                    + Environment.NewLine + Environment.NewLine
+                    + "The official APK was downloaded to a temporary file and its size, SHA-256 and application identity were verified."
+                    + Environment.NewLine + "Open the official GitHub download?",
+                    "Download",
+                    "Later");
+
+                if (download)
+                {
+                    await Microsoft.Maui.ApplicationModel.Launcher.OpenAsync(
+                        new Uri(release.DownloadUrl));
+                }
+            }
+            else
+            {
+                string message = available.VersionCode == installed.VersionCode
+                    ? "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
+                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + Environment.NewLine
+                        + "No newer version is available. The installed and published APK fingerprints differ."
+                    : "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
+                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + Environment.NewLine
+                        + "The installed version is newer. A downgrade will not be offered.";
+
+                await DisplayAlertAsync("Snapmaker U1 Monitor IC", message, "Close");
+            }
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("CheckOfficialMonitorReleaseAsync", ex);
+            await DisplayAlertAsync(
+                "Version check failed",
+                "Could not verify the official Snapmaker U1 Monitor APK."
+                + Environment.NewLine + ex.Message,
+                "Close");
+        }
+        finally
+        {
+            _versionCheckInProgress = false;
+        }
+    }
+#else
+    private Task CheckOfficialMonitorReleaseAsync()
+    {
+        return DisplayAlertAsync(
+            "Version check",
+            "The official APK updater is available on Android.",
+            "Close");
+    }
+#endif
+
     private async void OnSettingsClicked(
         object? sender,
         EventArgs e)
     {
         try
         {
-            string savedIp =
-                MauiPreferences.Get(PrinterIpKey, "");
-
-            if (string.IsNullOrWhiteSpace(savedIp))
-            {
-                await ChangePrinterIpAsync();
-                return;
-            }
-
+            const string checkVersionOption = "Check version";
             const string changeIpOption = "Change printer IP";
             const string advancedPortOption = "Moonraker port (Advanced)";
             const string languageOption = "Language";
@@ -807,11 +1184,16 @@ public partial class MainPage : ContentPage
                 "SETTINGS",
                 "Close",
                 null,
+                checkVersionOption,
                 changeIpOption,
                 advancedPortOption,
                 languageOption);
 
-            if (action == changeIpOption)
+            if (action == checkVersionOption)
+            {
+                await CheckOfficialMonitorReleaseAsync();
+            }
+            else if (action == changeIpOption)
             {
                 await ChangePrinterIpAsync();
             }

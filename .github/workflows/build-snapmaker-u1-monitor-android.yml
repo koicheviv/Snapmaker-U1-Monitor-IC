@@ -199,7 +199,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
-          $releaseTag = "v1.1.2-rc.1"
+          $releaseTag = "v1.1.2-rc.2"
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.2.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
@@ -218,14 +218,14 @@ jobs:
             "Built from source commit: $env:GITHUB_SHA"
             "Android versionCode: 4"
             ""
-            "This test build moves the camera to the top of the monitor screen, places Refresh / Chamber Light / Show-Hide controls on one row, and reduces vertical spacing so the printer data fits below the camera."
+            "This test build moves the camera to the top of the monitor screen, places Refresh / Chamber Light / Show-Hide controls on one row, and reduces vertical spacing so the printer data fits below the camera. Settings now includes a manual Check version action using the verified official GitHub Release updater."
             "Camera snapshots use A/B image double-buffering and reject incomplete JPEG frames, retaining the last complete frame during refresh."
             "The existing camera.start_monitor WebSocket heartbeat, chamber-light G-code, Device Admin screen lock, and >24-hour duration formatting are preserved."
             ""
             "Physical verification on a real Snapmaker U1 is still required. This is a prerelease, not a stable release."
           ) -join [Environment]::NewLine
           $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
-          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.2-rc.1 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.2-rc.2 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
           $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
           if (!$release.prerelease) { throw "GitHub Release is not marked as a prerelease." }
           $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
