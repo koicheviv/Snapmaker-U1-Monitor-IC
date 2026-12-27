@@ -47,10 +47,11 @@ jobs:
         run: dotnet build SnapmakerU1Monitor/SnapmakerU1Monitor.csproj --configuration Release --framework net10.0-android --runtime android-arm64 -p:AndroidPackageFormat=apk --no-restore
 
       - name: Create commit-pinned source archive and checksum
+        if: always()
         shell: pwsh
         run: |
           $archive = "Snapmaker-U1-Monitor-IC-source-$env:GITHUB_SHA.zip"
-          git archive --format=zip --prefix="Snapmaker-U1-Monitor-IC-$env:GITHUB_SHA/" HEAD --output=$archive
+          git archive --format=zip --prefix="Snapmaker-U1-Monitor-IC-$env:GITHUB_SHA/" --output=$archive HEAD
           if (!(Test-Path $archive) -or (Get-Item $archive).Length -eq 0) {
             throw "Source archive was not created."
           }
@@ -61,6 +62,7 @@ jobs:
           "SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Upload source archive
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Snapmaker-U1-Monitor-IC-source-${{ github.sha }}
