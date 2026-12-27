@@ -217,3 +217,15 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Updated the build workflow to publish the verified APK directly from the build job output using `gh release create`; Actions APK artifact remains traceability only.
 - Previous build run `52174519421` compiled and signed the 1.1.2 APK successfully, but its publishing step correctly refused to reuse the existing `v1.1.2-rc.1` tag. The tag and all existing releases were left untouched. Next unique test tag: `v1.1.2-rc.2`.
 - Current build run: `52175964585`, source commit `2e090e2326fcb0d3ec22e465bf31541cfc877582`, in progress at the time of this entry. Physical U1 verification remains pending.
+
+
+## 2026-12-27 — Screen auto-lock and camera-stop correction
+
+- Source HEAD: `7f4919ecfccf9b1e02965f2b7cec226a55a04800`; app version `1.1.2`, Android versionCode `4`.
+- Root cause found: on a fresh app session, the 15-minute timer was only initialized for terminal states (`complete/cancelled/error`). If the first Moonraker status was already `idle/standby`, the timer remained null and the screen could stay awake indefinitely. Any first non-printing state now starts the 15-minute timer.
+- Settings now includes `Enable Screen Auto-Lock (Device Admin)` (or an enabled status item). Selecting it checks `DevicePolicyManager.IsAdminActive` and opens Android `ACTION_ADD_DEVICE_ADMIN` when needed. On return, active state is checked again. At timer expiry, missing Device Admin is reported clearly instead of silently calling `LockNow`.
+- At the 15-minute deadline the camera snapshot and WebSocket heartbeat loops are cancelled before lock attempt. Activity pause continues to stop camera monitoring when Android locks the display.
+- `AndroidScreenController.SetKeepScreenOn(false)` explicitly clears `WindowManagerFlags.KeepScreenOn` on Android's UI thread and logs the state change; `LockScreen` rejects off-UI-thread calls.
+- Fixed the two build errors caused by nonexistent `PackageInfoFlags.None` enum member, using zero-valued flags for the installed and archive package lookups.
+- Earlier build `52175964585` failed at compile due to those enum references; no APK or Release asset was produced by it. Intermediate run `52177563519` started on the MainPage change; run `52177585310` was cancelled as a newer workflow run superseded it. Latest workflow commit `7f4919e...` changed the unique test Release tag to `v1.1.2-rc.3`; run `52177686783` was pending/queued at handoff update. Do not claim a new APK until this run completes and the Release asset is verified.
+- Physical U1 validation remains required; no stable 1.1.2 Release was published.
