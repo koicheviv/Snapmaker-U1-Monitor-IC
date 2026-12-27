@@ -984,7 +984,11 @@ public partial class MainPage : ContentPage
             context.PackageName!,
             (Android.Content.PM.PackageInfoFlags)0);
 
-        long versionCode = packageInfo.LongVersionCode;
+        long versionCode;
+        if (OperatingSystem.IsAndroidVersionAtLeast(28))
+            versionCode = packageInfo.LongVersionCode;
+        else
+            versionCode = packageInfo.VersionCode;
 
         if (string.IsNullOrWhiteSpace(packageInfo.VersionName) || versionCode <= 0)
             throw new InvalidDataException("Android returned an invalid installed Monitor version.");
@@ -1097,7 +1101,11 @@ public partial class MainPage : ContentPage
             if (string.IsNullOrWhiteSpace(archiveInfo.VersionName))
                 throw new InvalidDataException("The downloaded APK does not contain an application version.");
 
-            long versionCode = archiveInfo.LongVersionCode;
+            long versionCode;
+            if (OperatingSystem.IsAndroidVersionAtLeast(28))
+                versionCode = archiveInfo.LongVersionCode;
+            else
+                versionCode = archiveInfo.VersionCode;
 
             if (versionCode <= 0)
                 throw new InvalidDataException("The downloaded APK contains an invalid versionCode.");
