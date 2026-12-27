@@ -68,6 +68,7 @@ public static class AppLocalization
         ["camera_refresh"] = "REFRESH",
         ["camera_waiting"] = "Camera offline / waiting",
         ["camera_light_on"] = "CHAMBER LIGHT: ON",
+        ["camera_light"] = "CHAMBER LIGHT",
         ["camera_light_off"] = "CHAMBER LIGHT: OFF",
         ["camera_light_error"] = "Unable to change chamber light.",
     };
@@ -130,6 +131,7 @@ public static class AppLocalization
         ["camera_refresh"] = "ОБНОВИ",
         ["camera_waiting"] = "Камерата не е достъпна / изчакване",
         ["camera_light_on"] = "ОСВЕТЛЕНИЕ: ВКЛ.",
+        ["camera_light"] = "ОСВЕТЛЕНИЕ",
         ["camera_light_off"] = "ОСВЕТЛЕНИЕ: ИЗКЛ.",
         ["camera_light_error"] = "Неуспешна промяна на осветлението.",
     };
