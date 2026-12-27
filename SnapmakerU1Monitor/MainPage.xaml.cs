@@ -8,7 +8,8 @@ using Microsoft.Maui.Storage;
 using MauiPreferences = Microsoft.Maui.Storage.Preferences;
 using MauiKeyboard = Microsoft.Maui.Keyboard;
 #if ANDROID
-using Android.Graphics;
+using AndroidBitmap = Android.Graphics.Bitmap;
+using AndroidBitmapFactory = Android.Graphics.BitmapFactory;
 #endif
 
 namespace SnapmakerU1Monitor;
@@ -1013,12 +1014,12 @@ public partial class MainPage : ContentPage
                 targetState);
 
             _chamberLightOn = targetState;
-            CameraLightButton.Text = _chamberLightOn
+            CameraLightButton.Text = targetState
                 ? T("camera_light_on")
                 : T("camera_light_off");
 
             Diagnostics.Log(
-                _chamberLightOn
+                targetState
                     ? "CHAMBER LIGHT TURNED ON"
                     : "CHAMBER LIGHT TURNED OFF");
         }
@@ -1113,7 +1114,8 @@ public partial class MainPage : ContentPage
         byte[] imageBytes)
     {
 #if ANDROID
-        using Bitmap? bitmap = BitmapFactory.DecodeByteArray(
+        // Decode once on a worker thread to reject incomplete or invalid JPEG frames.
+        using AndroidBitmap? bitmap = AndroidBitmapFactory.DecodeByteArray(
             imageBytes,
             0,
             imageBytes.Length);
@@ -1121,9 +1123,7 @@ public partial class MainPage : ContentPage
         if (bitmap == null)
             throw new InvalidDataException("The camera response is not a valid image.");
 
-        using var output = new MemoryStream();
-        bitmap.Compress(Bitmap.CompressFormat.Jpeg, 92, output);
-        return output.ToArray();
+        return imageBytes;
 #else
         return imageBytes;
 #endif
