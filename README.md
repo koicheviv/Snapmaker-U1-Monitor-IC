@@ -1,77 +1,49 @@
-# Snapmaker U1 Monitor IC – Android App
+# Snapmaker U1 Monitor IC — Android
 
-An independent Android app for monitoring a **Snapmaker U1** over your local network (LAN) and automating a few useful phone-screen actions.
+An independent Android companion for **Snapmaker U1** owners. Connect over your local network to monitor printer status and print progress, view the chamber camera, and control the chamber light.
 
-> This is an independent community project, not an official Snapmaker application.
+> This is an independent community project. It is not an official Snapmaker application and is not affiliated with Snapmaker.
 
-## 📥 Download
+## Downloads
 
-**[Download Snapmaker U1 Monitor IC v1.0.0](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.0.0)**
+- **Latest stable version:** [Snapmaker U1 Monitor IC v1.1.0](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0)
+- **All stable releases and test builds:** [GitHub Releases](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
 
-Open the release page and expand **Assets** to find the available APK files.
+Test prereleases are marked **TEST** in their release title. They are intended for validation and should not be confused with stable releases.
 
-[View all releases](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
+## Main features
 
-## Features
+- Connects to the Snapmaker U1 over the local network.
+- Displays printer state, print progress, elapsed time and estimated remaining time.
+- Detects a new print, wakes the phone screen and keeps it awake while the printer is working.
+- Provides an optional screen auto-lock timer, 15 minutes after printing finishes or after the app detects an idle printer.
+- Shows snapshots from the stock U1 chamber camera in a collapsible panel.
+- Includes manual camera refresh and a chamber-light ON/OFF control.
+- Stops camera polling when the camera panel is closed or the app moves to the background, independently of printer-status monitoring.
 
-- Connects to the Snapmaker U1 over the local network (LAN).
-- Monitors printer status and print activity.
-- Detects when a new print starts.
-- Automatically wakes the phone screen when a new print is detected.
-- Keeps the screen awake while a print is running.
-- Automatically locks the phone screen 15 minutes after printing finishes.
-- Uses Android Accessibility Service to lock the screen on supported Android versions.
+## Screen-lock setup
 
-## Android permissions and why the app needs them
+Screen locking requires the user to enable the relevant Android system permission; the app does not enable it silently.
 
-The app requests only the Android permissions needed for printer monitoring and its screen-management features.
+- In stable v1.1.0, Android 9 and later use the Accessibility global lock action. The service is used only to request the lock action; it does not read or retrieve screen contents.
+- Android 8.1 and earlier use Android Device Administrator with the Force lock policy.
+- Newer test prereleases may use Device Administrator for the screen-lock action on all supported Android versions. Android can require the device PIN, pattern or password after a forced lock.
 
-### Network and screen-wake permissions
+## Network, permissions and privacy
 
-- **INTERNET** – allows the app to communicate with the Snapmaker U1 over the network.
-- **ACCESS_NETWORK_STATE** – lets the app check network connectivity.
-- **ACCESS_WIFI_STATE** – supports the Wi-Fi monitoring connection.
-- **WAKE_LOCK** – keeps the CPU awake during monitoring and briefly wakes the display when a new print is detected.
+Printer monitoring and chamber-camera snapshots use the **local network** connection to the U1. The camera panel displays the printer's camera feed; it does **not** use the phone camera.
 
-### Settings that must be enabled by the user
+The app uses Android permissions needed for network communication, wake/screen behavior and (on Android 13+) print-start notifications. It does not request access to the phone camera, microphone, contacts, SMS, storage or location.
 
-Some features require the user to enable a special Android setting manually:
+The version-check feature is manual and is available in newer test builds through Settings. It contacts GitHub only when the user explicitly starts a check. Stable checks look for stable Monitor releases; test builds can provide a separate manual RC check. The app verifies APK size, SHA-256, package identity and version before offering the official GitHub download. It does not silently install updates.
 
-- **Accessibility Service** – used only to request the system's screen-lock action. It does **not** retrieve or read window contents (`canRetrieveWindowContent=false`).
-- **Device Administrator** – used as the screen-lock method on older Android versions (Android 8.1 / API 27 and earlier). It requests only the **Force lock** policy. On Android 9 / API 28 and later, the app uses the Accessibility screen-lock action instead.
+## Compatibility
 
-### Notifications
+The current Standard Android package is built for **ARM64 Android devices**. The project targets Android API 21 or later, but actual compatibility also depends on the device's CPU architecture and Android implementation.
 
-On Android 13 and later, Android requires the **POST_NOTIFICATIONS** runtime permission before the app can show print-start notifications. The app asks for this permission when notification support is initialized.
+## Feedback
 
-Notifications are disabled on LG devices because the existing screen-wake behavior works there.
+Suggestions, bug reports and test results from other Snapmaker U1 owners are welcome. When reporting an issue, please include the app version, Android version and relevant screenshots or diagnostic logs.
 
-The Accessibility Service and Device Administrator options are controlled by the user in Android Settings and can be disabled there. The app does **not** need access to contacts, SMS, the camera, or the microphone.
-
-## Device compatibility and testing
-
-I've tested the application on four devices:
-
-- Xiaomi phone running Android 12
-- Xiaomi phone running Android 14
-- Xiaomi 11T Pro
-- LG G2 running Android 5.0
-
-The automatic screen-lock feature has worked on all four devices during my tests.
-
-## Feedback and suggestions
-
-I'd like to hear what other Snapmaker U1 owners think about the project:
-
-- Would you find an Android monitoring app like this useful?
-- What features would you like to see added?
-- Have you encountered any problems, or do you have suggestions for improvements?
-
-This is an independent community project, not an official Snapmaker application.
-
-**GitHub repository:**  
-https://github.com/koicheviv/Snapmaker-U1-Monitor-IC
-
-Any feedback, suggestions, and ideas are welcome!
-
-Thanks!
+**Repository:** https://github.com/koicheviv/Snapmaker-U1-Monitor-IC  
+**Releases:** https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases
