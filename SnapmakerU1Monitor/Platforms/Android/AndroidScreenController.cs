@@ -5,6 +5,7 @@ using Android.Content;
 using Android.Net.Wifi;
 using Android.OS;
 using Android.Views;
+using Microsoft.Maui.ApplicationModel;
 
 namespace SnapmakerU1Monitor;
 
@@ -123,11 +124,21 @@ public class AndroidScreenController
 
     public void SetKeepScreenOn(bool keepOn)
     {
+        // Window flags must be changed on Android's main/UI thread.
+        if (!MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(() => SetKeepScreenOn(keepOn));
+            Diagnostics.Log(
+                "KEEP_SCREEN_ON CHANGE MARSHALLED TO UI THREAD: " + keepOn);
+            return;
+        }
+
         try
         {
             Android.Views.Window? window = _activity.Window;
             if (window == null)
             {
+                Diagnostics.Log("KEEP_SCREEN_ON CHANGE SKIPPED: WINDOW IS NULL");
                 return;
             }
 
@@ -137,20 +148,25 @@ public class AndroidScreenController
             }
             else
             {
+                // Clear KeepScreenOn explicitly so the OS can turn the display off.
+                window.ClearFlags(WindowManagerFlags.KeepScreenOn);
                 window.ClearFlags(
-                    WindowManagerFlags.KeepScreenOn |
                     WindowManagerFlags.ShowWhenLocked |
                     WindowManagerFlags.DismissKeyguard |
                     WindowManagerFlags.TurnScreenOn);
             }
 
             // These Activity APIs were added in Android 8.1 (API 27).
-            // The version guard is recognized by the .NET platform analyzer.
             if (OperatingSystem.IsAndroidVersionAtLeast(27))
             {
                 _activity.SetShowWhenLocked(keepOn);
                 _activity.SetTurnScreenOn(keepOn);
             }
+
+            Diagnostics.Log(
+                keepOn
+                    ? "WINDOW KEEP_SCREEN_ON SET ON UI THREAD"
+                    : "WINDOW KEEP_SCREEN_ON CLEARED ON UI THREAD");
         }
         catch (Exception ex)
         {
@@ -217,6 +233,12 @@ public class AndroidScreenController
 
     public bool LockScreen()
     {
+        if (!MainThread.IsMainThread)
+        {
+            Diagnostics.Log("SCREEN LOCK FAILED: LOCKNOW MUST RUN ON ANDROID UI THREAD");
+            return false;
+        }
+
         try
         {
             if (_devicePolicyManager == null)
