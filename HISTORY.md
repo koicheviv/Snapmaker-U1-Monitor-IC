@@ -206,3 +206,14 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Physical U1 test remains pending; this is a prerelease, not stable v1.1.1.
 - Workflow correction still needed: future releases should attach the verified APK directly from build output using gh release create/upload, without downloading an Actions Artifact as publishing input. Artifacts are internal traceability only.
 - Workflow-only commits: added temporary artifact-based publisher e0d3d9dee2a4eea913fb936c07e1056087f9104b; removed it in 51687fc9008c0ebf07a8f854e4b510c3b5af3bd3. No app code or existing release asset changed.
+
+## 2026-12-27 — Camera compact layout, JPEG double-buffering and manual Monitor updater
+
+- Source commit: `2e090e2326fcb0d3ec22e465bf31541cfc877582`; app version `1.1.2`, Android versionCode `4`.
+- Changes: camera moved to the top of the monitor screen; separate CAMERA heading removed; Refresh / Chamber Light / Show-Hide buttons share one row; monitor data spacing compacted for phone display.
+- Camera refresh now uses two overlaid Image controls and swaps the visible frame only after preparing the next frame. Incomplete JPEGs (size <= 2048 bytes, invalid SOI or invalid EOI markers) are discarded without replacing the last good frame.
+- Preserved the 1500 ms camera snapshot loop, 10-second camera.start_monitor WebSocket heartbeat, chamber-light G-code commands, Device Admin screen lock, independent 3-second printer status polling, and >24-hour duration formatting.
+- Added a manual-only **Check version** entry as the first option in Settings. It selects only published stable Monitor Android Releases (ignores drafts, prereleases and Spool Loader assets), records installed APK SHA-256 on first manual check, compares against the official GitHub asset digest, downloads to temporary cache for size/SHA-256/package/versionCode validation, then offers the official browser download. No automatic startup or background checks.
+- Updated the build workflow to publish the verified APK directly from the build job output using `gh release create`; Actions APK artifact remains traceability only.
+- Previous build run `52174519421` compiled and signed the 1.1.2 APK successfully, but its publishing step correctly refused to reuse the existing `v1.1.2-rc.1` tag. The tag and all existing releases were left untouched. Next unique test tag: `v1.1.2-rc.2`.
+- Current build run: `52175964585`, source commit `2e090e2326fcb0d3ec22e465bf31541cfc877582`, in progress at the time of this entry. Physical U1 verification remains pending.
