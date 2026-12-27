@@ -38,13 +38,96 @@ jobs:
         shell: pwsh
         run: dotnet workload install maui-android
 
+      - name: Validate signing secrets and restore keystore
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          $required = @(
+            "ANDROID_KEYSTORE_BASE64",
+            "ANDROID_KEYSTORE_PASSWORD",
+            "ANDROID_KEY_ALIAS",
+            "ANDROID_KEY_PASSWORD"
+          )
+          foreach ($name in $required) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing GitHub Actions secret: $name. Add all Android signing secrets in repository Settings > Secrets and variables > Actions, then rerun this workflow."
+            }
+          }
+          $keystorePath = Join-Path $env:RUNNER_TEMP "snapmaker-u1-monitor-signing.keystore"
+          [IO.File]::WriteAllBytes(
+            $keystorePath,
+            [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64)
+          )
+          if (!(Test-Path $keystorePath) -or (Get-Item $keystorePath).Length -eq 0) {
+            throw "The decoded Android keystore is missing or empty."
+          }
+          "ANDROID_KEYSTORE_PATH=$keystorePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Restore Android target
         shell: pwsh
         run: dotnet restore SnapmakerU1Monitor/SnapmakerU1Monitor.csproj -p:TargetFramework=net10.0-android
 
-      - name: Build Standard Android ARM64
+      - name: Publish signed Standard Android ARM64 APK
         shell: pwsh
-        run: dotnet build SnapmakerU1Monitor/SnapmakerU1Monitor.csproj --configuration Release --framework net10.0-android --runtime android-arm64 -p:AndroidPackageFormat=apk --no-restore
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          dotnet publish SnapmakerU1Monitor/SnapmakerU1Monitor.csproj `
+            --configuration Release `
+            --framework net10.0-android `
+            --runtime android-arm64 `
+            -p:AndroidPackageFormat=apk `
+            -p:AndroidKeyStore=true `
+            "-p:AndroidSigningKeyStore=$env:ANDROID_KEYSTORE_PATH" `
+            "-p:AndroidSigningKeyAlias=$env:ANDROID_KEY_ALIAS" `
+            "-p:AndroidSigningKeyPass=$env:ANDROID_KEY_PASSWORD" `
+            "-p:AndroidSigningStorePass=$env:ANDROID_KEYSTORE_PASSWORD"
+
+          $apks = @(Get-ChildItem -Path "SnapmakerU1Monitor/bin/Release" -Filter "*.apk" -File -Recurse)
+          if ($apks.Count -ne 1) {
+            throw "Expected exactly one APK from the ARM64 publish, found $($apks.Count)."
+          }
+
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.0.apk"
+          $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
+          Copy-Item $apks[0].FullName $apkPath -Force
+
+          $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          $apksigner = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "apksigner.bat" -File -Recurse |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (!$apksigner) {
+            throw "Android apksigner was not found in the installed SDK build-tools."
+          }
+
+          $signatureReport = & $apksigner.FullName verify --verbose --print-certs $apkPath 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $signatureReport | Write-Output
+            throw "APK signature verification failed."
+          }
+          $signatureReport | Tee-Object -FilePath "APK-SIGNATURE.txt"
+          $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
+          "$apkHash  $apkName" | Out-File -FilePath "APK-SHA256SUMS.txt" -Encoding ascii
+          "APK: $apkName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $signatureReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.0-${{ github.sha }}
+          path: |
+            Snapmaker-U1-Monitor-IC-Android-1.1.0.apk
+            APK-SIGNATURE.txt
+            APK-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Create commit-pinned source archive and checksum
         if: always()
@@ -59,7 +142,7 @@ jobs:
           "$hash  $archive" | Out-File -FilePath SHA256SUMS.txt -Encoding ascii
           "Source archive: $archive" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "Source commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          "SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Source SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Upload source archive
         if: always()
