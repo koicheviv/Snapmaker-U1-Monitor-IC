@@ -199,7 +199,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
-          $releaseTag = "v1.1.2-rc.2"
+          $releaseTag = "v1.1.2-rc.3"
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.2.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
@@ -225,7 +225,7 @@ jobs:
             "Physical verification on a real Snapmaker U1 is still required. This is a prerelease, not a stable release."
           ) -join [Environment]::NewLine
           $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
-          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.2-rc.2 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.2-rc.3 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
           $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
           if (!$release.prerelease) { throw "GitHub Release is not marked as a prerelease." }
           $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
