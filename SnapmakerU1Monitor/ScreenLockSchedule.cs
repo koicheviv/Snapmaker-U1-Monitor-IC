@@ -15,10 +15,18 @@ public static class ScreenLockSchedule
         deadlineUtc.HasValue && nowUtc >= deadlineUtc.Value;
 
     public static bool ShouldKeepScreenOn(
+        bool printIsActive,
         DateTime? deadlineUtc,
         DateTime nowUtc,
-        bool retryPending) =>
-        deadlineUtc.HasValue &&
-        !retryPending &&
-        nowUtc < deadlineUtc.Value;
+        bool keepScreenOnReleased,
+        bool retryPending)
+    {
+        if (printIsActive)
+            return true;
+
+        return !keepScreenOnReleased &&
+               !retryPending &&
+               deadlineUtc.HasValue &&
+               nowUtc < deadlineUtc.Value;
+    }
 }

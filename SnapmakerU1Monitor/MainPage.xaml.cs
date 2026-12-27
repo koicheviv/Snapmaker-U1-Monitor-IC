@@ -72,10 +72,10 @@ public partial class MainPage : ContentPage
     private bool _printWasActive;
     private DateTime? _screenLockAtUtc;
     private bool _screenLockRetryPending;
+    private bool _keepScreenOnReleased;
 
     private AndroidScreenController? _screenController;
     private PrintNotificationManager? _printNotificationManager;
-    private bool _screenLockPromptShown;
     private bool _screenAdminAlertShown;
 #endif
 
@@ -318,7 +318,6 @@ public partial class MainPage : ContentPage
 
 #if ANDROID
             await EnsurePrintNotificationPermissionAsync();
-            await EnsureScreenLockAccessAsync();
 #endif
 
             StartUpdateLoop();
@@ -390,7 +389,26 @@ public partial class MainPage : ContentPage
             bool adminEnabled = _screenController?.IsAdminEnabled() ?? false;
             Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED: " + adminEnabled);
             if (adminEnabled)
+            {
                 _screenAdminAlertShown = false;
+
+                // If the 15-minute idle deadline already passed without Device Admin,
+                // enabling it in Android Settings should lock immediately on return.
+                if (_keepScreenOnReleased && _screenLockRetryPending)
+                {
+                    bool locked = _screenController?.LockScreen() ?? false;
+                    if (locked)
+                    {
+                        _screenLockAtUtc = null;
+                        _screenLockRetryPending = false;
+                        Diagnostics.Log("SCREEN LOCKED AFTER DEVICE ADMIN WAS ENABLED");
+                    }
+                    else
+                    {
+                        Diagnostics.Log("IMMEDIATE SCREEN LOCK AFTER DEVICE ADMIN ENABLEMENT FAILED");
+                    }
+                }
+            }
 
             StartCameraMonitoring();
         });
@@ -544,30 +562,6 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task EnsureScreenLockAccessAsync()
-    {
-        try
-        {
-            if (_screenController == null)
-                return;
-
-            bool adminEnabled = _screenController.IsAdminEnabled();
-            Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED: " + adminEnabled);
-
-            if (adminEnabled || _screenLockPromptShown)
-                return;
-
-            _screenLockPromptShown = true;
-            await EnableScreenAutoLockAsync(showStatusWhenAlreadyEnabled: false);
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.LogException(
-                "EnsureScreenLockAccessAsync",
-                ex);
-        }
-    }
-
     private async Task EnableScreenAutoLockAsync(
         bool showStatusWhenAlreadyEnabled = true)
     {
@@ -579,7 +573,7 @@ public partial class MainPage : ContentPage
             if (_screenController == null)
             {
                 await DisplayAlertAsync(
-                    "Screen Auto-Lock",
+                    "Device Admin Auto-Lock",
                     "Android screen management is unavailable.",
                     "OK");
                 return;
@@ -592,8 +586,8 @@ public partial class MainPage : ContentPage
                 if (showStatusWhenAlreadyEnabled)
                 {
                     await DisplayAlertAsync(
-                        "Screen Auto-Lock",
-                        "Device Admin is already enabled. The monitor can lock the screen 15 minutes after printing finishes.",
+                        "Device Admin Auto-Lock",
+                        "Device Admin is already enabled. After the 15-minute idle period, the monitor can request an immediate Android screen lock. If Device Admin is disabled, Android will use the phone's normal screen timeout.",
                         "OK");
                 }
 
@@ -601,8 +595,8 @@ public partial class MainPage : ContentPage
             }
 
             bool proceed = await DisplayAlertAsync(
-                "Enable Screen Auto-Lock (Device Admin)",
-                "Enable Snapmaker U1 Monitor as a Device Admin so Android allows it to lock the screen automatically 15 minutes after printing finishes. Android may require your PIN, password or other strong authentication after the screen is locked.",
+                "Enable Device Admin Auto-Lock",
+                "Enable Snapmaker U1 Monitor as a Device Admin so it can request an immediate screen lock after the 15-minute idle period. Without Device Admin, KeepScreenOn is still disabled at 15 minutes and Android uses the phone's normal screen timeout. Android may require your PIN, password or other strong authentication after an immediate lock.",
                 "Continue",
                 "Cancel");
 
@@ -616,7 +610,7 @@ public partial class MainPage : ContentPage
         {
             Diagnostics.LogException("EnableScreenAutoLockAsync", ex);
             await DisplayAlertAsync(
-                "Screen Auto-Lock",
+                "Device Admin Auto-Lock",
                 "Could not open the Android Device Admin screen. " + ex.Message,
                 "OK");
         }
@@ -1243,8 +1237,8 @@ public partial class MainPage : ContentPage
         {
             const string checkVersionOption = "Check version";
             const string checkTestVersionOption = "Check test version (RC)";
-            const string enableScreenAutoLockOption = "Enable Screen Auto-Lock (Device Admin)";
-            const string screenAutoLockEnabledOption = "Screen Auto-Lock: Enabled";
+            const string enableScreenAutoLockOption = "Enable Device Admin Auto-Lock";
+            const string screenAutoLockEnabledOption = "Device Admin Auto-Lock: Enabled";
             const string changeIpOption = "Change printer IP";
             const string advancedPortOption = "Moonraker port (Advanced)";
             const string languageOption = "Language";
@@ -1983,6 +1977,7 @@ public partial class MainPage : ContentPage
                 if (printIsActive)
                 {
                     _printWasActive = true;
+                    _keepScreenOnReleased = false;
                     keepScreenOn = true;
                 }
                 else
@@ -1992,6 +1987,7 @@ public partial class MainPage : ContentPage
                     // or "idle" instead of the terminal state; without this branch
                     // the screen-lock timer would never be initialized.
                     _screenLockRetryPending = false;
+                    _keepScreenOnReleased = false;
                     _screenLockAtUtc =
                         ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
 
@@ -2014,12 +2010,14 @@ public partial class MainPage : ContentPage
                 _printWasActive = true;
                 _screenLockAtUtc = null;
                 _screenLockRetryPending = false;
+                _keepScreenOnReleased = false;
                 keepScreenOn = true;
             }
             else if (_printWasActive)
             {
                 _printWasActive = false;
                 _screenLockRetryPending = false;
+                _keepScreenOnReleased = false;
 
                 _screenLockAtUtc =
                     ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
@@ -2042,8 +2040,10 @@ public partial class MainPage : ContentPage
                     // screen timeout during one-minute retries. Do not reacquire
                     // KeepScreenOn while Device Admin is unavailable or LockNow fails.
                     keepScreenOn = ScreenLockSchedule.ShouldKeepScreenOn(
+                        printIsActive: false,
                         _screenLockAtUtc,
                         screenNowUtc,
+                        _keepScreenOnReleased,
                         _screenLockRetryPending);
                 }
             }
@@ -2069,6 +2069,9 @@ public partial class MainPage : ContentPage
 
             if (lockScreen)
             {
+                // Release the KeepScreenOn request for the rest of this idle session.
+                // This stays true even after a successful Device Admin LockNow().
+                _keepScreenOnReleased = true;
                 _screenLockRetryPending = true;
 
                 // Stop both the 1.5-second snapshots and the 10-second
@@ -2099,8 +2102,8 @@ public partial class MainPage : ContentPage
                         _screenAdminAlertShown = true;
                         await MainThread.InvokeOnMainThreadAsync(async () =>
                             await DisplayAlertAsync(
-                                "Screen Auto-Lock Is Not Enabled",
-                                "The 15-minute post-print timer has expired, but Android Device Admin is not enabled. The screen can time out normally now, but automatic immediate locking requires Device Admin. Open Settings and select Enable Screen Auto-Lock (Device Admin).",
+                                "Device Admin Auto-Lock Is Not Enabled",
+                                "The 15-minute post-print timer has expired, but Android Device Admin is not enabled. The screen can time out normally now, but automatic immediate locking requires Device Admin. Open Settings and select Enable Device Admin Auto-Lock (Device Admin).",
                                 "OK"));
                     }
                 }

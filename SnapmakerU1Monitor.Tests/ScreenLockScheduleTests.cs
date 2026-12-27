@@ -16,36 +16,51 @@ public sealed class ScreenLockScheduleTests
     }
 
     [Fact]
-    public void RetryDeadline_IsExactlyOneMinute()
-    {
-        Assert.Equal(StartUtc.AddMinutes(1),
-            ScreenLockSchedule.GetRetryDeadlineUtc(StartUtc));
-    }
-
-    [Fact]
-    public void ScreenRemainsOnBeforeInitialDeadline()
+    public void ScreenRemainsOnDuringTheInitialFifteenMinutePeriod()
     {
         DateTime deadline = ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc);
         Assert.True(ScreenLockSchedule.ShouldKeepScreenOn(
-            deadline, StartUtc.AddMinutes(14).AddSeconds(59), retryPending: false));
+            false, deadline, StartUtc.AddMinutes(14).AddSeconds(59), false, false));
     }
 
     [Fact]
-    public void ScreenIsNotKeptOnAtOrAfterDeadline()
+    public void ScreenTurnsOffAtTheFifteenMinuteDeadline()
     {
         DateTime deadline = ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc);
         Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
-            deadline, deadline, retryPending: false));
+            false, deadline, deadline, false, false));
     }
 
     [Fact]
-    public void RetryWindowDoesNotReacquireKeepScreenOn()
+    public void ScreenStaysReleasedAfterTheDeadlineWithoutDeviceAdmin()
     {
         DateTime retryDeadline = ScreenLockSchedule.GetRetryDeadlineUtc(
             ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc));
 
         Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
-            retryDeadline, retryDeadline.AddSeconds(-57), retryPending: true));
+            false, retryDeadline, retryDeadline.AddSeconds(-57), true, true));
+    }
+
+    [Fact]
+    public void ScreenStaysReleasedAfterSuccessfulLockWhenTimerIsCleared()
+    {
+        Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
+            false, null, StartUtc.AddHours(4), true, false));
+    }
+
+    [Fact]
+    public void ReleaseLatchRemainsEffectiveForTheEntireIdleSession()
+    {
+        DateTime nextRetry = ScreenLockSchedule.GetRetryDeadlineUtc(StartUtc);
+        Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
+            false, nextRetry, StartUtc.AddHours(24), true, true));
+    }
+
+    [Fact]
+    public void NewPrintReacquiresKeepScreenOnEvenAfterPreviousSessionWasReleased()
+    {
+        Assert.True(ScreenLockSchedule.ShouldKeepScreenOn(
+            true, null, StartUtc.AddHours(24), true, false));
     }
 
     [Fact]
@@ -58,15 +73,7 @@ public sealed class ScreenLockScheduleTests
     [Fact]
     public void LockAttemptIsNotDueBeforeDeadline()
     {
-        DateTime deadline = ScreenLockSchedule.GetRetryDeadlineUtc(StartUtc);
-        Assert.False(ScreenLockSchedule.IsLockDue(deadline, StartUtc.AddSeconds(59)));
-    }
-
-    [Fact]
-    public void MissingDeadlineDoesNotRequestLockOrKeepScreenOn()
-    {
-        Assert.False(ScreenLockSchedule.IsLockDue(null, StartUtc));
-        Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
-            null, StartUtc, retryPending: false));
+        DateTime deadline = ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc);
+        Assert.False(ScreenLockSchedule.IsLockDue(deadline, deadline.AddSeconds(-1)));
     }
 }
