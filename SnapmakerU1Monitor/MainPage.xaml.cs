@@ -7,6 +7,9 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
 using MauiPreferences = Microsoft.Maui.Storage.Preferences;
 using MauiKeyboard = Microsoft.Maui.Keyboard;
+#if ANDROID
+using Android.Graphics;
+#endif
 
 namespace SnapmakerU1Monitor;
 
@@ -39,6 +42,20 @@ public partial class MainPage : ContentPage
 
     private int _updateCounter;
 
+    private readonly ChamberCameraService _chamberCamera = new();
+    private readonly SemaphoreSlim _cameraFrameGate = new(1, 1);
+    private const string CameraPanelExpandedKey = "camera_panel_expanded";
+
+    private CancellationTokenSource? _cameraMonitoringCts;
+    private Task? _cameraMonitoringTask;
+    private bool _cameraPanelExpanded;
+    private bool _cameraPageVisible;
+    private bool _cameraActivityResumed;
+    private bool _chamberLightOn;
+    private bool _chamberLightCommandBusy;
+    private string _lastCameraError = "";
+    private string _lastCameraHeartbeatError = "";
+
 #if ANDROID
     // These fields are only used by Android screen automation.
     private bool _initialPrinterStateHandled;
@@ -54,6 +71,15 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         ApplyLanguage();
+
+        _cameraPanelExpanded =
+            MauiPreferences.Get(CameraPanelExpandedKey, false);
+        CameraContent.IsVisible = _cameraPanelExpanded;
+        CameraToggleButton.Text = CameraToggleText();
+        CameraStatusLabel.Text = T("camera_waiting");
+        CameraRefreshButton.Text = T("camera_refresh");
+        CameraLightButton.Text = T("camera_light_off");
+
         SizeChanged += OnPageSizeChanged;
 
         string savedIp =
@@ -223,7 +249,15 @@ public partial class MainPage : ContentPage
         Diagnostics.Log("PAGE APPEARING");
 
 #if ANDROID
+        _cameraPageVisible = true;
+        MainActivity.ActivityResumed += OnCameraActivityResumed;
+        MainActivity.ActivityPaused += OnCameraActivityPaused;
+        _cameraActivityResumed = MainActivity.IsResumed;
+
         InitializeScreenController();
+
+        if (_cameraActivityResumed)
+            StartCameraMonitoring();
 #endif
 
         if (!_startupStarted)
@@ -237,8 +271,14 @@ public partial class MainPage : ContentPage
     {
         Diagnostics.Log("PAGE DISAPPEARING");
 
-        // Не спираме следенето при изгасен дисплей.
+#if ANDROID
+        _cameraPageVisible = false;
+        MainActivity.ActivityResumed -= OnCameraActivityResumed;
+        MainActivity.ActivityPaused -= OnCameraActivityPaused;
+        StopCameraMonitoring();
+#endif
 
+        // Existing printer status monitoring intentionally continues when the display sleeps.
         base.OnDisappearing();
     }
 
@@ -322,6 +362,139 @@ public partial class MainPage : ContentPage
             Diagnostics.LogException(
                 "InitializeScreenController",
                 ex);
+        }
+    }
+
+    private void OnCameraActivityResumed()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _cameraActivityResumed = true;
+            StartCameraMonitoring();
+        });
+    }
+
+    private void OnCameraActivityPaused()
+    {
+        _cameraActivityResumed = false;
+        StopCameraMonitoring();
+    }
+
+    private void StartCameraMonitoring()
+    {
+        if (!_cameraPanelExpanded ||
+            !_cameraPageVisible ||
+            !_cameraActivityResumed)
+        {
+            return;
+        }
+
+        if (_cameraMonitoringTask != null &&
+            !_cameraMonitoringTask.IsCompleted)
+        {
+            return;
+        }
+
+        string printerIp = MauiPreferences.Get(PrinterIpKey, "");
+        if (string.IsNullOrWhiteSpace(printerIp))
+        {
+            SetCameraWaitingStatus();
+            return;
+        }
+
+        _cameraMonitoringCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _cameraMonitoringCts = cts;
+        _cameraMonitoringTask = RunCameraMonitoringAsync(cts);
+
+        Diagnostics.Log("CHAMBER CAMERA MONITORING STARTED");
+    }
+
+    private void StopCameraMonitoring()
+    {
+        CancellationTokenSource? cts = _cameraMonitoringCts;
+        _cameraMonitoringCts = null;
+        _cameraMonitoringTask = null;
+
+        if (cts != null)
+        {
+            cts.Cancel();
+            Diagnostics.Log("CHAMBER CAMERA MONITORING STOP REQUESTED");
+        }
+    }
+
+    private async Task RunCameraMonitoringAsync(
+        CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.WhenAll(
+                RunCameraSnapshotLoopAsync(cts.Token),
+                RunCameraHeartbeatLoopAsync(cts.Token));
+        }
+        catch (OperationCanceledException)
+            when (cts.IsCancellationRequested)
+        {
+            // Expected when the panel collapses or the app leaves foreground.
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("RunCameraMonitoringAsync", ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(_cameraMonitoringCts, cts))
+            {
+                _cameraMonitoringCts = null;
+                _cameraMonitoringTask = null;
+            }
+
+            cts.Dispose();
+            Diagnostics.Log("CHAMBER CAMERA MONITORING STOPPED");
+        }
+    }
+
+    private async Task RunCameraSnapshotLoopAsync(
+        CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            await RefreshCameraSnapshotAsync(token);
+            await Task.Delay(TimeSpan.FromMilliseconds(1500), token);
+        }
+    }
+
+    private async Task RunCameraHeartbeatLoopAsync(
+        CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await _chamberCamera.SendCameraHeartbeatAsync(
+                    _printer.BaseUrl,
+                    token);
+
+                _lastCameraHeartbeatError = "";
+            }
+            catch (OperationCanceledException)
+                when (token.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                string error = ex.Message;
+                if (error != _lastCameraHeartbeatError)
+                {
+                    Diagnostics.LogException(
+                        "Camera heartbeat",
+                        ex);
+                    _lastCameraHeartbeatError = error;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(10), token);
         }
     }
 
@@ -469,6 +642,14 @@ public partial class MainPage : ContentPage
 
         _printer.BaseUrl = $"http://{ip}:{port}";
 
+#if ANDROID
+        if (_cameraPanelExpanded)
+        {
+            StopCameraMonitoring();
+            StartCameraMonitoring();
+        }
+#endif
+
         _thumbnailFilename = "";
         _thumbnailSource = null;
         _lastThumbnailAttempt = DateTime.MinValue;
@@ -560,6 +741,11 @@ public partial class MainPage : ContentPage
         RemainingTitleLabel.Text = T("remaining_time");
         FinishTitleLabel.Text = T("expected_finish");
         FooterLabel.Text = T("footer");
+        CameraToggleButton.Text = CameraToggleText();
+        CameraStatusLabel.Text = T("camera_waiting");
+        CameraRefreshButton.Text = T("camera_refresh");
+        CameraLightButton.Text =
+            _chamberLightOn ? T("camera_light_on") : T("camera_light_off");
 
         if (JobLabel.Text == "No active print" ||
             JobLabel.Text == "Няма активен печат")
@@ -734,6 +920,207 @@ public partial class MainPage : ContentPage
 
             JobLabel.TextColor = Colors.Red;
         });
+    }
+
+    // =====================================
+    // CHAMBER CAMERA AND LIGHT
+    // =====================================
+
+    private string CameraToggleText()
+    {
+        return _cameraPanelExpanded
+            ? T("camera_title") + " ▼"
+            : T("camera_title") + " ▶";
+    }
+
+    private void OnCameraToggleClicked(
+        object? sender,
+        EventArgs e)
+    {
+        _cameraPanelExpanded = !_cameraPanelExpanded;
+        MauiPreferences.Set(
+            CameraPanelExpandedKey,
+            _cameraPanelExpanded);
+
+        CameraContent.IsVisible = _cameraPanelExpanded;
+        CameraToggleButton.Text = CameraToggleText();
+
+#if ANDROID
+        if (_cameraPanelExpanded)
+            StartCameraMonitoring();
+        else
+            StopCameraMonitoring();
+#endif
+
+        Diagnostics.Log(
+            _cameraPanelExpanded
+                ? "CHAMBER CAMERA PANEL EXPANDED"
+                : "CHAMBER CAMERA PANEL COLLAPSED");
+    }
+
+    private void OnCameraImageFrameSizeChanged(
+        object? sender,
+        EventArgs e)
+    {
+        if (CameraImageFrame.Width <= 0)
+            return;
+
+        double targetHeight = CameraImageFrame.Width * 9.0 / 16.0;
+        if (Math.Abs(CameraImageFrame.HeightRequest - targetHeight) > 1)
+            CameraImageFrame.HeightRequest = targetHeight;
+    }
+
+    private async void OnCameraRefreshClicked(
+        object? sender,
+        EventArgs e)
+    {
+#if ANDROID
+        if (!_cameraPanelExpanded ||
+            !_cameraPageVisible ||
+            !_cameraActivityResumed)
+        {
+            return;
+        }
+
+        CancellationToken token =
+            _cameraMonitoringCts?.Token ?? CancellationToken.None;
+
+        await RefreshCameraSnapshotAsync(token);
+#endif
+    }
+
+    private async void OnChamberLightClicked(
+        object? sender,
+        EventArgs e)
+    {
+        if (_chamberLightCommandBusy)
+            return;
+
+        bool targetState = !_chamberLightOn;
+        _chamberLightCommandBusy = true;
+        CameraLightButton.IsEnabled = false;
+
+        try
+        {
+            await _chamberCamera.SetChamberLightAsync(
+                _printer.BaseUrl,
+                targetState);
+
+            _chamberLightOn = targetState;
+            CameraLightButton.Text = _chamberLightOn
+                ? T("camera_light_on")
+                : T("camera_light_off");
+
+            Diagnostics.Log(
+                _chamberLightOn
+                    ? "CHAMBER LIGHT TURNED ON"
+                    : "CHAMBER LIGHT TURNED OFF");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("OnChamberLightClicked", ex);
+
+            await DisplayAlertAsync(
+                T("camera_title"),
+                T("camera_light_error") + Environment.NewLine + ex.Message,
+                T("ok"));
+        }
+        finally
+        {
+            _chamberLightCommandBusy = false;
+            CameraLightButton.IsEnabled = true;
+        }
+    }
+
+    private async Task RefreshCameraSnapshotAsync(
+        CancellationToken token)
+    {
+        await _cameraFrameGate.WaitAsync(token);
+
+        try
+        {
+            string printerIp = MauiPreferences.Get(PrinterIpKey, "");
+            if (string.IsNullOrWhiteSpace(printerIp))
+            {
+                SetCameraWaitingStatus();
+                return;
+            }
+
+            byte[] imageBytes = await _chamberCamera.GetSnapshotAsync(
+                printerIp,
+                token);
+
+            byte[] decodedFrame = await Task.Run(
+                () => DecodeCameraFrameOffUiThread(imageBytes),
+                token);
+
+            token.ThrowIfCancellationRequested();
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (token.IsCancellationRequested)
+                    return;
+
+                ChamberCameraImage.Source = ImageSource.FromStream(
+                    () => new MemoryStream(decodedFrame));
+
+                CameraStatusLabel.IsVisible = false;
+                _lastCameraError = "";
+            });
+        }
+        catch (OperationCanceledException)
+            when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            if (ex.Message != _lastCameraError)
+            {
+                Diagnostics.LogException("RefreshCameraSnapshotAsync", ex);
+                _lastCameraError = ex.Message;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                // Keep the last successfully decoded frame visible.
+                CameraStatusLabel.Text = T("camera_waiting");
+                CameraStatusLabel.IsVisible = true;
+            });
+        }
+        finally
+        {
+            _cameraFrameGate.Release();
+        }
+    }
+
+    private void SetCameraWaitingStatus()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            CameraStatusLabel.Text = T("camera_waiting");
+            CameraStatusLabel.IsVisible = true;
+        });
+    }
+
+    private static byte[] DecodeCameraFrameOffUiThread(
+        byte[] imageBytes)
+    {
+#if ANDROID
+        using Bitmap? bitmap = BitmapFactory.DecodeByteArray(
+            imageBytes,
+            0,
+            imageBytes.Length);
+
+        if (bitmap == null)
+            throw new InvalidDataException("The camera response is not a valid image.");
+
+        using var output = new MemoryStream();
+        bitmap.Compress(Bitmap.CompressFormat.Jpeg, 92, output);
+        return output.ToArray();
+#else
+        return imageBytes;
+#endif
     }
 
     // =====================================
