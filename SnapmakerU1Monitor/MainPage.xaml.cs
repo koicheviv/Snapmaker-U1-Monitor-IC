@@ -252,7 +252,7 @@ public partial class MainPage : ContentPage
         _cameraPageVisible = true;
         MainActivity.ActivityResumed += OnCameraActivityResumed;
         MainActivity.ActivityPaused += OnCameraActivityPaused;
-        _cameraActivityResumed = MainActivity.IsResumed;
+        _cameraActivityResumed = MainActivity.IsActivityResumed;
 
         InitializeScreenController();
 
