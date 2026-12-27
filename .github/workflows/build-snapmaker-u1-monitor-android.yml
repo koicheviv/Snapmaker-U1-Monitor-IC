@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: snapmaker-u1-monitor-standard-android-build
+  group: snapmaker-u1-monitor-standard-android-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
