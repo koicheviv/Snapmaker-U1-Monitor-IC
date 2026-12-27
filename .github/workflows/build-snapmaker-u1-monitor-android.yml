@@ -45,3 +45,27 @@ jobs:
       - name: Build Standard Android ARM64
         shell: pwsh
         run: dotnet build SnapmakerU1Monitor/SnapmakerU1Monitor.csproj --configuration Release --framework net10.0-android --runtime android-arm64 -p:AndroidPackageFormat=apk --no-restore
+
+      - name: Create commit-pinned source archive and checksum
+        shell: pwsh
+        run: |
+          $archive = "Snapmaker-U1-Monitor-IC-source-$env:GITHUB_SHA.zip"
+          git archive --format=zip --prefix="Snapmaker-U1-Monitor-IC-$env:GITHUB_SHA/" HEAD --output=$archive
+          if (!(Test-Path $archive) -or (Get-Item $archive).Length -eq 0) {
+            throw "Source archive was not created."
+          }
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -FilePath SHA256SUMS.txt -Encoding ascii
+          "Source archive: $archive" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Source commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snapmaker-U1-Monitor-IC-source-${{ github.sha }}
+          path: |
+            Snapmaker-U1-Monitor-IC-source-${{ github.sha }}.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
