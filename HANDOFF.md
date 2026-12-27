@@ -4,30 +4,29 @@
 
 ## Current versions and source
 - Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
-- Test prerelease: **1.1.1-rc.1** (app version **1.1.1**, `versionCode=3`), source `d61a2f4f39f546e65a0e02be7e468b12d2f7e2ed`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
-- Test APK: `Snapmaker-U1-Monitor-IC-Android-1.1.1.apk`, 21,844,706 bytes, SHA-256 `c469ba931dc5caf6d9a799479a0e931d9285477f63c6f695471c3bf363483fb9`.
-- Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.1-rc.1/Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
-- Source archive for the build source commit: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52136927433/artifacts/17987861821 ; SHA-256 `3ec59c450af4828fbba191525b2e49d6b9cfeff01b5e6fbc000bad36fc14f710`.
+- Last published test prerelease: **1.1.1-rc.1**, app version 1.1.1 / code 3. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
+- Current source: `2e090e2326fcb0d3ec22e465bf31541cfc877582`; app version **1.1.2**, Android `versionCode=4`.
+- Current build: run `52175964585` — https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52175964585 — pending at last check.
+- Intended test Release tag: `v1.1.2-rc.2`. Do not reuse or alter `v1.1.2-rc.1`; prior publisher run detected that tag and stopped without replacing anything.
 
 ## Build, signing and release procedure
-- Project is .NET MAUI/C#, target `net10.0-android`; build Release ARM64 only using `dotnet publish`, runtime `android-arm64`, `AndroidPackageFormat=apk`.
-- Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose the keystore or passwords.
-- Preserve the 1.1.0 signing identity: normalized certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`; do not change signer without an approved migration plan.
-- Verify APK signature, checksum, package/version, merged permissions, `debuggable=false`, and absence of AccessibilityService before distribution.
-- Public APK delivery is always a GitHub Release asset at `/releases`, using GitHub Actions + `gh release create` / `gh release upload`; verify Release URL, asset name, size and digest.
-- Publish from the verified APK output in the build job; do not download an Actions Artifact to use as publishing input. Actions Artifacts are internal traceability only, never the user's download location. Never use `--clobber`.
-- Never overwrite/delete any Release, tag, signed APK, source archive or stable asset. Each app version gets a new tag.
+- .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
+- Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose secrets.
+- Keep the 1.1.0 signing identity: normalized SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
+- Verify signature, package/version, SHA-256, merged permissions, `debuggable=false`, and no AccessibilityService.
+- Publish the verified APK directly from the same build job using `GH_TOKEN: ${{ github.token }}` and `gh release create`; compare Release asset name, size and digest. Actions Artifacts are internal traceability only, never the download location. Never use `--clobber`.
+- Never overwrite/delete any Release, tag, signed APK, source archive or stable asset. A source ZIP and SHA-256 are created for every source commit.
 
 ## Active guardrails
-- Modify Standard Android only. Never rebuild or alter the legacy LG G2 variant or Spool Loader files, workflows or assets.
-- Preserve camera polling (1500 ms while visible/expanded), WebSocket keep-alive (10 s), independent 3 s printer polling, chamber-light commands, lifecycle stop/resume and panel persistence.
-- No phone CAMERA, location, storage or media permissions. Expected existing permissions include INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK and POST_NOTIFICATIONS.
-- AccessibilityService remains removed. Screen lock uses Device Admin `force-lock`; warn that strong authentication (PIN/pattern/password) may be required.
-- Preserve elapsed/remaining formatting with `TimeSpan.TotalHours` and date-aware ETA.
-- Keep rollback and signing continuity. Do not publish stable 1.1.1 before real-U1 physical verification.
+- Standard Android only. Do not touch LG G2 or Spool Loader source, assets or workflows.
+- Camera snapshot interval 1500 ms while expanded/foreground; WebSocket `camera.start_monitor` heartbeat every 10 s; printer status polling remains independent at 3 s.
+- Camera uses two Image buffers; discard invalid/incomplete JPEGs and retain last valid frame.
+- Preserve chamber-light G-code, panel persistence/lifecycle stop-resume, Device Admin force-lock and strong-auth warning, screen behavior, notifications, and `TimeSpan.TotalHours` / date-aware ETA.
+- No phone CAMERA, location, storage or media permissions. Expected permissions include INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK and POST_NOTIFICATIONS.
+- Manual update check is only in Settings. It selects stable Monitor APK assets, stores the installed APK SHA-256 on first manual check, validates official asset size/SHA/package/versionCode, and offers the official download. Never check automatically at startup or in background.
+- Stable 1.1.2 must not be published until real-U1 physical verification passes.
 
 ## Next tasks
-- User installs APK from the prerelease link above as an update over 1.1.0; do not uninstall.
-- Physically verify camera refresh/keep-alive/offline behavior, panel state and lifecycle, chamber-light ON/OFF, 3-second printer status and screen-lock behavior.
-- Record test results. After all gates pass, publish stable `v1.1.1` as a new Release with a new asset; preserve `v1.1.1-rc.1`, `v1.1.0` and `v1.0.0`.
-- For the next workflow revision, put Release publishing directly after APK verification in the same build run; do not download an Actions Artifact to publish.
+- Confirm build run `52175964585`; verify APK signatures, permissions, package/version, digest, and direct Release asset `v1.1.2-rc.2`.
+- Install the test APK over 1.1.1-rc.1; do not uninstall. Test camera layout/flicker, the lamp control, Settings > Check version, camera lifecycle and all prior U1 monitor behavior.
+- After physical tests pass, publish stable `v1.1.2` as a new Release; preserve `v1.1.2-rc.2`, `v1.1.1-rc.1`, `v1.1.0` and `v1.0.0`.
