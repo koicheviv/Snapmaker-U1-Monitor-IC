@@ -51,15 +51,16 @@ Add a collapsible **CAMERA** panel to the Standard Android main monitor screen o
 - If the request fails (including HTTP 404), retain the last valid image and show a small unobtrusive “Camera offline / waiting” status. Camera failures must not stop or delay the printer-status polling loop.
 
 ### Camera keep-alive
-- While the camera panel is active, send JSON-RPC heartbeat every 10 seconds:
-  `{"jsonrpc":"2.0","method":"camera.start_monitor","id":101}`.
-- Use the existing Moonraker connection where supported, or HTTP POST to the configured printer RPC endpoint. Keep this heartbeat independent from the 3-second printer status polling.
+- The stock U1 camera monitor is activated over the printer LAN WebSocket at `ws://<printer_ip>/websocket`, not by posting the bare JSON-RPC message to `/printer/rpc`.
+- Send `camera.start_monitor` with JSON-RPC parameters `domain=lan` and `interval=0`, request ID 101, and wait for the matching acknowledgement.
+- Renew every 10 seconds while the camera panel is active. Each one-shot WebSocket connection has a 5-second timeout and is independent of the 3-second printer status polling.
+- The snapshot and WebSocket use the printer origin on its default HTTP port (80); the existing status polling remains on the configured Moonraker port (default 7125).
 
 ### Chamber light
 - Add an explicit chamber-light toggle.
 - ON command: `SET_LED LED=cavity_led WHITE=1`.
 - OFF command: `SET_LED LED=cavity_led WHITE=0`.
-- Send commands through Moonraker G-code script API; report failures without crashing or stopping monitoring.
+- Send commands as JSON to `http://<printer_ip>/printer/gcode/script` through the printer's LAN HTTP origin; validate the JSON response and report failures without crashing or stopping monitoring.
 
 ### UI and persistence
 - CAMERA card contains a 16:9 image with fit-center behavior, Refresh action, and chamber-light toggle.
@@ -88,7 +89,12 @@ Add a collapsible **CAMERA** panel to the Standard Android main monitor screen o
 
 ## Current task status
 
-- Baseline checked against live GitHub on 2026-12-27.
-- Working branch created from baseline commit: `feature/u1-camera-standard-android`.
-- No application source code has been changed yet.
-- No APK has been built or published for this task.
+- Baseline checked against live GitHub on 2026-12-27; default branch `master` remains at baseline commit `35dd1ecdcaccf74672206dc32ff9d183e4f464d7`.
+- Working branch: `feature/u1-camera-standard-android`.
+- Added this HANDOFF before implementation and read it completely before further project changes.
+- Implemented an isolated camera/LED network service, stock U1 WebSocket keep-alive, snapshot polling, 16:9 collapsible UI, manual refresh, chamber-light toggle, persisted panel state, and Android foreground lifecycle handling.
+- Updated Standard Android version to `1.1.0` / version code `2`; build workflow targets `android-arm64` only.
+- Updated README feature and phone-camera-permission wording on the feature branch. The download link still points to the existing v1.0.0 release until a new release is verified.
+- Added a Windows GitHub Actions .NET MAUI Android build-check workflow. This project is .NET MAUI, so the build check uses `dotnet build`, not Gradle. No unit-test project exists in the repository.
+- Current feature branch code is not merged to `master`. No signed APK has been verified, no physical U1 camera/LED test has been completed, and no new Release has been published.
+- The existing `v1.0.0` Release and both original Monitor APK assets remain unchanged. The LG G2 APK has not been rebuilt or modified.
