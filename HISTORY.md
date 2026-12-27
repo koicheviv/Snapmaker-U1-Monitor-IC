@@ -237,3 +237,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Workflow commit `d6355daa290673380f903259e2e0f7f15db5e86a`: updated GitHub Actions to Node 24 compatible major versions: checkout v5, setup-dotnet v5, setup-java v5, upload-artifact v6.
 - Build run `52177563519` built and signed the APK successfully. Its Release publishing step exited 1 solely because tag `v1.1.2-rc.2` already existed; publisher safely refused to alter it. The warnings in the user's annotation list (obsolete version properties, nullability, Node.js 20 deprecation, setup-java v4) were warnings, not the reason for that exit code.
 - The current unique test tag remains `v1.1.2-rc.3`; do not overwrite existing tags/releases. New workflow run ID must be confirmed from latest push commit after this history update.
+
+
+## 2026-12-28 — Corrected Release/tag existence probe
+
+- Root cause of repeated Publisher step failures in runs `52177686783` and `52179392381`: the workflow used native `gh release view` / `gh api` output directly as PowerShell conditions. The 404 error output was treated as a truthy non-empty value, so the script falsely reported that `v1.1.2-rc.3` already existed.
+- Direct GitHub REST GET checks for both `/releases/tags/v1.1.2-rc.3` and `/git/ref/tags/v1.1.2-rc.3` returned HTTP 404. No Release or tag was present at the time of check; the previous failures did not publish an APK.
+- The APK build/sign/verification step in runs `52177686783` (source `7f4919ec...`) and `52179392381` (source `d6355daa...`) succeeded. Publisher failed before Release creation due to the false-positive tag guard. No signed APK artifact was uploaded because that step follows the publisher; source archive artifacts were uploaded only.
+- Workflow fix commit: `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`. Publisher now calls GitHub REST using authenticated `Invoke-WebRequest -SkipHttpErrorCheck` and explicitly accepts only HTTP 404 as absent, rejects 200 as existing, and fails closed on other HTTP statuses.
+- Latest build run after fix: `52181003152`, pending/queued at this history update. Test tag remains `v1.1.2-rc.3`; no existing tag/release is to be altered.
