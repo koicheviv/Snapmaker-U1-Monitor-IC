@@ -12,7 +12,7 @@
 - RC5 source archive: `Snapmaker-U1-Monitor-IC-source-fc10d2fd3da0347bdb8d3c36002a5bac3dd69968.zip`; 3,091,385 bytes; SHA-256 `d7e0406e94521c8d0ea5f2dd0d3a11904edc850cc9a8f54cfd846b3390253808`. Actions artifact page: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52185811998/artifacts/18006552487
 - APK traceability artifact ID: `18005314408` (internal only; the user download is the Release asset above).
 - Run `52184552040` also built and signed successfully but its Publisher step refused to reuse `v1.1.2-rc.4`, which was already published by run 26. This is intentional duplicate-release protection; it did not alter the Release or APK. Its source archive artifact ID is `18005772167`.
-- App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master` (latest docs commit `27d150a998f2ed45424b6ef8d5e4f0e7872fe51b`). The feature-branch README links RC4 too.
+- App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master`; the default-branch README now links RC5 as current TEST and RC4 as previous TEST. The feature-branch README is synchronized.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
