@@ -1428,10 +1428,13 @@ public partial class MainPage : ContentPage
             // ELAPSED / REMAINING TIME
             // =====================================
 
+            TimeSpan elapsedDuration =
+                TimeSpan.FromSeconds(Math.Max(0, elapsedSeconds));
+
             string elapsedText =
-                TimeSpan.FromSeconds(
-                    Math.Max(0, elapsedSeconds))
-                    .ToString(@"hh\:mm\:ss");
+                $"{(int)elapsedDuration.TotalHours:D2}:" +
+                $"{elapsedDuration.Minutes:D2}:" +
+                $"{elapsedDuration.Seconds:D2}";
 
             string remainingText = "--:--";
             string finishTimeText = "--:--";
@@ -1440,20 +1443,26 @@ public partial class MainPage : ContentPage
                 progress > 0.01 &&
                 progress <= 1.0)
             {
-                double remainingSeconds =
-                    elapsedSeconds *
-                    (1.0 - progress) / progress;
+                double remainingSeconds = Math.Max(
+                    0,
+                    elapsedSeconds * (1.0 - progress) / progress);
+
+                TimeSpan remainingDuration =
+                    TimeSpan.FromSeconds(remainingSeconds);
 
                 remainingText =
-                    TimeSpan.FromSeconds(
-                        Math.Max(0, remainingSeconds))
-                        .ToString(@"hh\:mm\:ss");
+                    $"{(int)remainingDuration.TotalHours:D2}:" +
+                    $"{remainingDuration.Minutes:D2}:" +
+                    $"{remainingDuration.Seconds:D2}";
+
+                DateTime now = DateTime.Now;
+                DateTime estimatedFinish = now.AddSeconds(remainingSeconds);
 
                 finishTimeText =
                     state == "printing"
-                        ? DateTime.Now
-                            .AddSeconds(remainingSeconds)
-                            .ToString("HH:mm")
+                        ? estimatedFinish.Date > now.Date
+                            ? estimatedFinish.ToString("dd.MM HH:mm")
+                            : estimatedFinish.ToString("HH:mm")
                         : T("paused");
             }
             else if (state == "complete")
