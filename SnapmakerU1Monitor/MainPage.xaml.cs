@@ -71,6 +71,7 @@ public partial class MainPage : ContentPage
     private bool _initialPrinterStateHandled;
     private bool _printWasActive;
     private DateTime? _screenLockAtUtc;
+    private bool _screenLockRetryPending;
 
     private AndroidScreenController? _screenController;
     private PrintNotificationManager? _printNotificationManager;
@@ -982,22 +983,26 @@ public partial class MainPage : ContentPage
         Android.Content.PM.PackageManager packageManager =
             context.PackageManager ?? throw new InvalidOperationException("Android PackageManager is unavailable.");
 
-        Android.Content.PM.PackageInfo packageInfo = packageManager.GetPackageInfo(
+        Android.Content.PM.PackageInfo? packageInfo = packageManager.GetPackageInfo(
             context.PackageName!,
             (Android.Content.PM.PackageInfoFlags)0);
 
+        if (packageInfo == null)
+            throw new InvalidDataException("Android could not read the installed Monitor package information.");
+
+        string installedVersionName = packageInfo.VersionName ?? string.Empty;
         long versionCode;
         if (OperatingSystem.IsAndroidVersionAtLeast(28))
             versionCode = packageInfo.LongVersionCode;
         else
             versionCode = packageInfo.VersionCode;
 
-        if (string.IsNullOrWhiteSpace(packageInfo.VersionName) || versionCode <= 0)
+        if (string.IsNullOrWhiteSpace(installedVersionName) || versionCode <= 0)
             throw new InvalidDataException("Android returned an invalid installed Monitor version.");
 
         return new OfficialMonitorApkInfo
         {
-            VersionName = packageInfo.VersionName,
+            VersionName = installedVersionName,
             VersionCode = versionCode
         };
     }
@@ -1502,7 +1507,7 @@ public partial class MainPage : ContentPage
                 token);
 
             // Discard incomplete JPEGs silently; never replace the last good frame.
-            if (!IsCompleteJpegFrame(imageBytes))
+            if (!CameraFrameValidator.IsCompleteJpegFrame(imageBytes))
                 return;
 
             byte[] decodedFrame = await Task.Run(
@@ -1587,13 +1592,6 @@ public partial class MainPage : ContentPage
             CameraStatusLabel.Text = T("camera_waiting");
             CameraStatusLabel.IsVisible = true;
         });
-    }
-
-    private static bool IsCompleteJpegFrame(byte[] bytes)
-    {
-        return bytes.Length > 2048 &&
-               bytes[0] == 0xFF && bytes[1] == 0xD8 &&
-               bytes[^2] == 0xFF && bytes[^1] == 0xD9;
     }
 
     private static byte[] DecodeCameraFrameOffUiThread(
@@ -1993,8 +1991,9 @@ public partial class MainPage : ContentPage
                     // after a print already ended, Moonraker may report "standby"
                     // or "idle" instead of the terminal state; without this branch
                     // the screen-lock timer would never be initialized.
+                    _screenLockRetryPending = false;
                     _screenLockAtUtc =
-                        DateTime.UtcNow.AddMinutes(15);
+                        ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
 
                     keepScreenOn = true;
 
@@ -2014,14 +2013,16 @@ public partial class MainPage : ContentPage
 
                 _printWasActive = true;
                 _screenLockAtUtc = null;
+                _screenLockRetryPending = false;
                 keepScreenOn = true;
             }
             else if (_printWasActive)
             {
                 _printWasActive = false;
+                _screenLockRetryPending = false;
 
                 _screenLockAtUtc =
-                    DateTime.UtcNow.AddMinutes(15);
+                    ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
 
                 keepScreenOn = true;
 
@@ -2030,13 +2031,20 @@ public partial class MainPage : ContentPage
             }
             else if (_screenLockAtUtc.HasValue)
             {
-                if (DateTime.UtcNow >= _screenLockAtUtc.Value)
+                DateTime screenNowUtc = DateTime.UtcNow;
+                if (ScreenLockSchedule.IsLockDue(_screenLockAtUtc, screenNowUtc))
                 {
                     lockScreen = true;
                 }
                 else
                 {
-                    keepScreenOn = true;
+                    // Once the first lock attempt is due, allow Android's own
+                    // screen timeout during one-minute retries. Do not reacquire
+                    // KeepScreenOn while Device Admin is unavailable or LockNow fails.
+                    keepScreenOn = ScreenLockSchedule.ShouldKeepScreenOn(
+                        _screenLockAtUtc,
+                        screenNowUtc,
+                        _screenLockRetryPending);
                 }
             }
 
@@ -2061,6 +2069,8 @@ public partial class MainPage : ContentPage
 
             if (lockScreen)
             {
+                _screenLockRetryPending = true;
+
                 // Stop both the 1.5-second snapshots and the 10-second
                 // camera.start_monitor heartbeat as soon as the post-print
                 // idle timer expires. The activity pause handler also stops
@@ -2079,7 +2089,7 @@ public partial class MainPage : ContentPage
                 if (!adminEnabled)
                 {
                     _screenLockAtUtc =
-                        DateTime.UtcNow.AddMinutes(1);
+                        ScreenLockSchedule.GetRetryDeadlineUtc(DateTime.UtcNow);
 
                     Diagnostics.Log(
                         "SCREEN LOCK BLOCKED: DEVICE ADMIN INACTIVE; ENABLE IT IN SETTINGS");
@@ -2103,6 +2113,7 @@ public partial class MainPage : ContentPage
                     if (locked)
                     {
                         _screenLockAtUtc = null;
+                        _screenLockRetryPending = false;
                         _screenAdminAlertShown = false;
 
                         Diagnostics.Log(
@@ -2111,7 +2122,7 @@ public partial class MainPage : ContentPage
                     else
                     {
                         _screenLockAtUtc =
-                            DateTime.UtcNow.AddMinutes(1);
+                            ScreenLockSchedule.GetRetryDeadlineUtc(DateTime.UtcNow);
 
                         Diagnostics.Log(
                             "SCREEN LOCK FAILED - RETRY IN 1 MINUTE");
