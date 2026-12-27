@@ -1,0 +1,124 @@
+name: Publish Snapmaker U1 Monitor IC Android 1.1.1 test release
+
+on:
+  push:
+    branches:
+      - feature/u1-camera-standard-android
+    paths:
+      - ".github/workflows/publish-snapmaker-u1-monitor-1.1.1-rc.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-snapmaker-u1-monitor-1.1.1-rc
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the exact successful 1.1.1 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.1-d61a2f4f39f546e65a0e02be7e468b12d2f7e2ed
+          path: dist
+          repository: koicheviv/Snapmaker-U1-Monitor-IC
+          run-id: 52136927433
+          github-token: ${{ github.token }}
+
+      - name: Verify the exact APK, checksum, signing identity and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="dist/Snapmaker-U1-Monitor-IC-Android-1.1.1.apk"
+          test -s "$APK"
+
+          EXPECTED_SHA="c469ba931dc5caf6d9a799479a0e931d9285477f63c6f695471c3bf363483fb9"
+          ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+          grep -q "$EXPECTED_SHA" dist/APK-SHA256SUMS.txt
+
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" dist/APK-SIGNATURE.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" dist/APK-SIGNATURE.txt
+          grep -q "cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4" dist/APK-SIGNATURE.txt
+
+          for permission in INTERNET ACCESS_NETWORK_STATE WAKE_LOCK POST_NOTIFICATIONS; do
+            grep -q "android.permission.$permission" dist/APK-PERMISSIONS.txt
+          done
+          if grep -Eiq "READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_|CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|BIND_ACCESSIBILITY_SERVICE" dist/APK-PERMISSIONS.txt; then
+            echo "Unexpected sensitive or accessibility permission found."
+            exit 1
+          fi
+
+          test "$(stat -c %s "$APK")" = "21844706"
+          echo "Verified APK SHA-256: $ACTUAL_SHA"
+          echo "Verified APK size: $(stat -c %s "$APK") bytes"
+
+      - name: Publish the 1.1.1 test APK to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: koicheviv/Snapmaker-U1-Monitor-IC
+          RELEASE_TAG: v1.1.1-rc.1
+          APK_NAME: Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
+        run: |
+          set -euo pipefail
+          APK="dist/$APK_NAME"
+
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            existing="$(gh release view "$RELEASE_TAG" --repo "$REPO" --json assets --jq ".assets[] | select(.name == \"$APK_NAME\") | .name")"
+            if [[ -n "$existing" ]]; then
+              echo "The APK asset already exists. Refusing to replace it."
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" "$APK" --repo "$REPO"
+          else
+            if gh api "repos/$REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+              echo "The tag already exists without a matching Release. Refusing to alter it."
+              exit 1
+            fi
+            cat > release-notes.md <<'NOTES'
+          Snapmaker U1 Monitor IC 1.1.1 — Standard Android (ARM64) — TEST PRE-RELEASE
+
+          This is a test release for installation and physical verification on a real Snapmaker U1 printer. It is not the final stable release.
+
+          Built from source commit:
+          d61a2f4f39f546e65a0e02be7e468b12d2f7e2ed
+
+          Android version code: 3
+          APK SHA-256:
+          c469ba931dc5caf6d9a799479a0e931d9285477f63c6f695471c3bf363483fb9
+
+          AccessibilityService has been removed. Screen locking uses Android Device Admin (force-lock); Android may require PIN, pattern or password after locking. The >24-hour duration formatting fix is included.
+
+          Physical camera, keep-alive, chamber-light and printer-behavior verification is still pending. Do not treat this pre-release as the final stable release.
+          NOTES
+            gh release create "$RELEASE_TAG" "$APK" \
+              --repo "$REPO" \
+              --target d61a2f4f39f546e65a0e02be7e468b12d2f7e2ed \
+              --title "Snapmaker U1 Monitor IC v1.1.1-rc.1 — Standard Android (TEST)" \
+              --notes-file release-notes.md \
+              --prerelease
+          fi
+
+      - name: Verify the published Release and direct APK asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: koicheviv/Snapmaker-U1-Monitor-IC
+          RELEASE_TAG: v1.1.1-rc.1
+          APK_NAME: Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/$REPO/releases/tags/$RELEASE_TAG")"
+          test "$(jq -r '.prerelease' <<<"$release")" = "true"
+          asset="$(jq -c --arg name "$APK_NAME" '.assets[] | select(.name == $name)' <<<"$release")"
+          test -n "$asset"
+          test "$(jq -r '.size' <<<"$asset")" = "21844706"
+          test "$(jq -r '.digest' <<<"$asset")" = "sha256:c469ba931dc5caf6d9a799479a0e931d9285477f63c6f695471c3bf363483fb9"
+          echo "Release URL: $(jq -r '.html_url' <<<"$release")"
+          echo "APK download URL: $(jq -r '.browser_download_url' <<<"$asset")"
+          echo "APK SHA-256: $(jq -r '.digest' <<<"$asset")"
