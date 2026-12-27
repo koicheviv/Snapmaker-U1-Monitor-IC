@@ -471,8 +471,11 @@ public partial class MainPage : ContentPage
         {
             try
             {
+                string printerIp =
+                    MauiPreferences.Get(PrinterIpKey, "");
+
                 await _chamberCamera.SendCameraHeartbeatAsync(
-                    _printer.BaseUrl,
+                    printerIp,
                     token);
 
                 _lastCameraHeartbeatError = "";
@@ -1002,8 +1005,10 @@ public partial class MainPage : ContentPage
 
         try
         {
+            string printerIp = MauiPreferences.Get(PrinterIpKey, "");
+
             await _chamberCamera.SetChamberLightAsync(
-                _printer.BaseUrl,
+                printerIp,
                 targetState);
 
             _chamberLightOn = targetState;
