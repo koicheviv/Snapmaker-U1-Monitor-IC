@@ -246,3 +246,9 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - The APK build/sign/verification step in runs `52177686783` (source `7f4919ec...`) and `52179392381` (source `d6355daa...`) succeeded. Publisher failed before Release creation due to the false-positive tag guard. No signed APK artifact was uploaded because that step follows the publisher; source archive artifacts were uploaded only.
 - Workflow fix commit: `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`. Publisher now calls GitHub REST using authenticated `Invoke-WebRequest -SkipHttpErrorCheck` and explicitly accepts only HTTP 404 as absent, rejects 200 as existing, and fails closed on other HTTP statuses.
 - Latest build run after fix: `52181003152`, pending/queued at this history update. Test tag remains `v1.1.2-rc.3`; no existing tag/release is to be altered.
+
+
+## 2026-12-28 — API analyzer version guard
+
+- MainPage source commit `362d913f16c6122e23dcb259a3bee060eb996893`: installed and archived APK version extraction now uses `OperatingSystem.IsAndroidVersionAtLeast(28)` to guard `PackageInfo.LongVersionCode`, and falls back to `PackageInfo.VersionCode` only below API 28. This is the analyzer-recognized runtime guard needed to avoid CA1416/CA1422 while retaining the declared Android API 21 minimum.
+- Build run `52181003152` is testing the corrected publisher HTTP status check; run `52181108640` is queued for the API guard source change. Both target app 1.1.2 / versionCode 4. Physical U1 tests remain mandatory before a stable release.
