@@ -5,9 +5,10 @@
 ## Current versions and source
 - Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
 - Last published test prerelease: **1.1.1-rc.1**, app version 1.1.1 / code 3. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
-- Current source HEAD: `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`; app version **1.1.2**, Android `versionCode=4`.
-- Latest build run: `52181003152` — https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52181003152 — queued at last check.
-- Intended test Release tag: `v1.1.2-rc.3`. Direct GitHub REST checks returned 404 for both the Release and tag; it is available for creation at last verification. Never overwrite an existing Release/tag.
+- Current source HEAD: `362d913f16c6122e23dcb259a3bee060eb996893`; app version **1.1.2**, Android `versionCode=4`.
+- Run `52181003152` uses commit `9e7dc15...` and is in progress; it tests the corrected Release/tag HTTP-status guard.
+- Run `52181108640` uses commit `362d913...` and is queued behind run 24; it includes the Android API-level warning fix.
+- Intended test Release tag: `v1.1.2-rc.3`. Direct GitHub REST checks returned 404 for both the Release and tag at last verification. Never overwrite an existing Release/tag.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
@@ -30,6 +31,6 @@
 - Stable 1.1.2 must not be published until real-U1 physical verification passes.
 
 ## Next tasks
-- Verify run `52181003152` builds and publishes the signed APK to `v1.1.2-rc.3`; verify signature, permissions, package/version, digest and direct Release asset.
+- Verify runs 24 and 25. Run 24 must pass the corrected HTTP 200/404 tag checks and publish signed APK to `v1.1.2-rc.3`; run 25 must verify API analyzer guards. Verify final Release asset name, size and digest.
 - Install test APK over 1.1.1-rc.1; do not uninstall. Test screen retention while printing, 15-minute idle timer, Device Admin activation and auto-lock, camera stop/resume at deadline/unlock, camera flicker/layout, lamp, Settings > Check version and all prior U1 behavior.
 - After physical tests pass, publish stable `v1.1.2` as a new Release; preserve all previous Releases and assets.
