@@ -1,7 +1,5 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
 
-# Re-trigger packaging after repository signing secrets were configured.
-
 on:
   push:
     branches:
@@ -92,18 +90,17 @@ jobs:
             "-p:AndroidSigningKeyPass=$env:ANDROID_KEY_PASSWORD" `
             "-p:AndroidSigningStorePass=$env:ANDROID_KEYSTORE_PASSWORD"
 
-          $apks = @(Get-ChildItem -Path "SnapmakerU1Monitor/bin/Release" -Filter "*.apk" -File -Recurse)
-          Write-Host "APK files produced by ARM64 publish:"
-          $apks | ForEach-Object { Write-Host $_.FullName }
-
-          $arm64Apks = @($apks | Where-Object { $_.FullName -match '[\\/]android-arm64[\\/]' })
-          if ($arm64Apks.Count -ne 1) {
-            throw "Expected exactly one APK in the android-arm64 output, found $($arm64Apks.Count). See the paths listed above."
+          $publishDir = "SnapmakerU1Monitor/bin/Release/net10.0-android/android-arm64/publish"
+          $signedApks = @(Get-ChildItem -Path $publishDir -Filter "*-Signed.apk" -File)
+          Write-Host "Signed APK candidates in publish directory:"
+          $signedApks | ForEach-Object { Write-Host $_.FullName }
+          if ($signedApks.Count -ne 1) {
+            throw "Expected exactly one *-Signed.apk in $publishDir, found $($signedApks.Count)."
           }
 
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.0.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
-          Copy-Item $arm64Apks[0].FullName $apkPath -Force
+          Copy-Item $signedApks[0].FullName $apkPath -Force
 
           $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
           $apksigner = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "apksigner.bat" -File -Recurse |
