@@ -252,3 +252,13 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 
 - MainPage source commit `362d913f16c6122e23dcb259a3bee060eb996893`: installed and archived APK version extraction now uses `OperatingSystem.IsAndroidVersionAtLeast(28)` to guard `PackageInfo.LongVersionCode`, and falls back to `PackageInfo.VersionCode` only below API 28. This is the analyzer-recognized runtime guard needed to avoid CA1416/CA1422 while retaining the declared Android API 21 minimum.
 - Build run `52181003152` is testing the corrected publisher HTTP status check; run `52181108640` is queued for the API guard source change. Both target app 1.1.2 / versionCode 4. Physical U1 tests remain mandatory before a stable release.
+
+
+## 2026-12-28 — 1.1.2-rc.3 published; subsequent duplicate run
+
+- Run `52181003152` (source `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`) completed successfully. Build, APK signature verification, signer certificate identity, package/version, permissions, non-debuggable state, and direct Release publication all passed.
+- Published prerelease: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.3
+- Asset: `Snapmaker-U1-Monitor-IC-Android-1.1.2.apk`; 21,877,474 bytes; SHA-256 `e8d24270d3d70683bc70bb05411596b3b53386b274d68a99ce740f93a37251a1`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.2-rc.3/Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
+- GitHub Release points to source commit `9e7dc15...`; signing certificate SHA-256 matches the preserved 1.1.0 certificate `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
+- Run `52181108640` built and signed later source commit `362d913f16c6122e23dcb259a3bee060eb996893` successfully, including the Android API-level guard for package version properties. Publisher then exited 1 because Release `v1.1.2-rc.3` already exists. This is intentional protection against overwriting the already-published prerelease asset, not a compilation or signing failure. Its source archive was uploaded as artifact ID `18005780177`; APK artifact upload was skipped because publishing failed first.
+- Preserve rc.3 unchanged. Physical Snapmaker U1 validation is still required; no stable 1.1.2 release has been published.
