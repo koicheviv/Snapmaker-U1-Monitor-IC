@@ -51,7 +51,7 @@ public partial class MainPage : ContentPage
     private bool _cameraPanelExpanded;
     private bool _cameraPageVisible;
     private bool _cameraActivityResumed;
-    private bool _chamberLightOn;
+    private bool? _chamberLightOn;
     private bool _chamberLightCommandBusy;
     private string _lastCameraError = "";
     private string _lastCameraHeartbeatError = "";
@@ -78,7 +78,7 @@ public partial class MainPage : ContentPage
         CameraToggleButton.Text = CameraToggleText();
         CameraStatusLabel.Text = T("camera_waiting");
         CameraRefreshButton.Text = T("camera_refresh");
-        CameraLightButton.Text = T("camera_light_off");
+        CameraLightButton.Text = T("camera_light");
 
         SizeChanged += OnPageSizeChanged;
 
@@ -747,8 +747,9 @@ public partial class MainPage : ContentPage
         CameraToggleButton.Text = CameraToggleText();
         CameraStatusLabel.Text = T("camera_waiting");
         CameraRefreshButton.Text = T("camera_refresh");
-        CameraLightButton.Text =
-            _chamberLightOn ? T("camera_light_on") : T("camera_light_off");
+        CameraLightButton.Text = _chamberLightOn.HasValue
+            ? (_chamberLightOn.Value ? T("camera_light_on") : T("camera_light_off"))
+            : T("camera_light");
 
         if (JobLabel.Text == "No active print" ||
             JobLabel.Text == "Няма активен печат")
@@ -999,7 +1000,7 @@ public partial class MainPage : ContentPage
         if (_chamberLightCommandBusy)
             return;
 
-        bool targetState = !_chamberLightOn;
+        bool targetState = _chamberLightOn != true;
         _chamberLightCommandBusy = true;
         CameraLightButton.IsEnabled = false;
 
