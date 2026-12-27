@@ -45,6 +45,7 @@ public partial class MainPage : ContentPage
 
     private readonly ChamberCameraService _chamberCamera = new();
     private readonly SemaphoreSlim _cameraFrameGate = new(1, 1);
+    private bool _cameraImageAIsVisible = true;
     private const string CameraPanelExpandedKey = "camera_panel_expanded";
 
     private CancellationTokenSource? _cameraMonitoringCts;
@@ -76,7 +77,11 @@ public partial class MainPage : ContentPage
         _cameraPanelExpanded =
             MauiPreferences.Get(CameraPanelExpandedKey, false);
         CameraContent.IsVisible = _cameraPanelExpanded;
+        CameraImageA.IsVisible = true;
+        CameraImageB.IsVisible = false;
+        _cameraImageAIsVisible = true;
         CameraToggleButton.Text = CameraToggleText();
+        CameraRefreshButton.IsEnabled = _cameraPanelExpanded;
         CameraStatusLabel.Text = T("camera_waiting");
         CameraRefreshButton.Text = T("camera_refresh");
         CameraLightButton.Text = T("camera_light");
@@ -214,21 +219,21 @@ public partial class MainPage : ContentPage
             Grid.SetRow(FinishGrid, 5);
             Grid.SetColumn(FinishGrid, 0);
 
-            JobGrid.ColumnDefinitions[0].Width = new GridLength(100);
-            JobThumbnail.WidthRequest = 90;
-            JobThumbnail.HeightRequest = 90;
-            JobLabel.FontSize = 17;
+            JobGrid.ColumnDefinitions[0].Width = new GridLength(64);
+            JobThumbnail.WidthRequest = 54;
+            JobThumbnail.HeightRequest = 54;
+            JobLabel.FontSize = 13;
 
-            StatusLabel.FontSize = 44;
-            ProgressLabel.FontSize = 26;
-            ElapsedTitleLabel.FontSize = 11;
-            RemainingTitleLabel.FontSize = 11;
-            ElapsedLabel.FontSize = 20;
-            RemainingLabel.FontSize = 20;
-            FinishTitleLabel.FontSize = 12;
-            FinishTimeLabel.FontSize = 27;
+            StatusLabel.FontSize = 34;
+            ProgressLabel.FontSize = 19;
+            ElapsedTitleLabel.FontSize = 9;
+            RemainingTitleLabel.FontSize = 9;
+            ElapsedLabel.FontSize = 16;
+            RemainingLabel.FontSize = 16;
+            FinishTitleLabel.FontSize = 10;
+            FinishTimeLabel.FontSize = 21;
 
-            ResponsiveGrid.RowSpacing = 14;
+            ResponsiveGrid.RowSpacing = 6;
             ResponsiveGrid.ColumnSpacing = 14;
             ResponsiveGrid.VerticalOptions = LayoutOptions.Start;
         }
@@ -906,8 +911,8 @@ public partial class MainPage : ContentPage
     private string CameraToggleText()
     {
         return _cameraPanelExpanded
-            ? T("camera_title") + " ▼"
-            : T("camera_title") + " ▶";
+            ? T("camera_hide")
+            : T("camera_show");
     }
 
     private void OnCameraToggleClicked(
@@ -921,6 +926,7 @@ public partial class MainPage : ContentPage
 
         CameraContent.IsVisible = _cameraPanelExpanded;
         CameraToggleButton.Text = CameraToggleText();
+        CameraRefreshButton.IsEnabled = _cameraPanelExpanded;
 
 #if ANDROID
         if (_cameraPanelExpanded)
@@ -989,6 +995,9 @@ public partial class MainPage : ContentPage
             CameraLightButton.Text = targetState
                 ? T("camera_light_on")
                 : T("camera_light_off");
+            CameraLightButton.BackgroundColor = targetState
+                ? Color.FromArgb("#174C30")
+                : Color.FromArgb("#292929");
 
             Diagnostics.Log(
                 targetState
@@ -1000,7 +1009,7 @@ public partial class MainPage : ContentPage
             Diagnostics.LogException("OnChamberLightClicked", ex);
 
             await DisplayAlertAsync(
-                T("camera_title"),
+                T("camera_light_title"),
                 T("camera_light_error") + Environment.NewLine + ex.Message,
                 T("ok"));
         }
@@ -1029,10 +1038,37 @@ public partial class MainPage : ContentPage
                 printerIp,
                 token);
 
+            // Discard incomplete JPEGs silently; never replace the last good frame.
+            if (!IsCompleteJpegFrame(imageBytes))
+                return;
+
             byte[] decodedFrame = await Task.Run(
                 () => DecodeCameraFrameOffUiThread(imageBytes),
                 token);
 
+            token.ThrowIfCancellationRequested();
+
+            Image nextImage = _cameraImageAIsVisible
+                ? CameraImageB
+                : CameraImageA;
+            Image previousImage = _cameraImageAIsVisible
+                ? CameraImageA
+                : CameraImageB;
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (token.IsCancellationRequested)
+                    return;
+
+                // Prepare the incoming frame in the hidden buffer.
+                nextImage.Source = ImageSource.FromStream(
+                    () => new MemoryStream(decodedFrame));
+                nextImage.ZIndex = 2;
+                previousImage.ZIndex = 1;
+            });
+
+            // Allow the hidden source to decode and measure before showing it.
+            await Task.Delay(70, token);
             token.ThrowIfCancellationRequested();
 
             await MainThread.InvokeOnMainThreadAsync(() =>
@@ -1040,9 +1076,17 @@ public partial class MainPage : ContentPage
                 if (token.IsCancellationRequested)
                     return;
 
-                ChamberCameraImage.Source = ImageSource.FromStream(
-                    () => new MemoryStream(decodedFrame));
+                // Show the new frame first; the old frame remains behind it.
+                nextImage.IsVisible = true;
+                _cameraImageAIsVisible = ReferenceEquals(nextImage, CameraImageA);
+            });
 
+            // Complete the swap even if monitoring is cancelled during this render interval.
+            await Task.Delay(70);
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                previousImage.IsVisible = false;
                 CameraStatusLabel.IsVisible = false;
                 _lastCameraError = "";
             });
@@ -1080,6 +1124,13 @@ public partial class MainPage : ContentPage
             CameraStatusLabel.Text = T("camera_waiting");
             CameraStatusLabel.IsVisible = true;
         });
+    }
+
+    private static bool IsCompleteJpegFrame(byte[] bytes)
+    {
+        return bytes.Length > 2048 &&
+               bytes[0] == 0xFF && bytes[1] == 0xD8 &&
+               bytes[^2] == 0xFF && bytes[^1] == 0xD9;
     }
 
     private static byte[] DecodeCameraFrameOffUiThread(

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: snapmaker-u1-monitor-standard-android-build
@@ -98,7 +98,7 @@ jobs:
             throw "Expected exactly one *-Signed.apk in $publishDir, found $($signedApks.Count)."
           }
 
-          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.1.apk"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.2.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           Copy-Item $signedApks[0].FullName $apkPath -Force
 
@@ -175,21 +175,73 @@ jobs:
           if ($debuggable -ne "false") {
             throw "Release APK must have android:debuggable=false; actual value: $debuggable"
           }
+          $appId = (& $apkanalyzer.FullName manifest application-id $apkPath 2>&1 | Out-String).Trim()
+          $versionName = (& $apkanalyzer.FullName manifest version-name $apkPath 2>&1 | Out-String).Trim()
+          $versionCode = (& $apkanalyzer.FullName manifest version-code $apkPath 2>&1 | Out-String).Trim()
+          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.2" -or $versionCode -ne "4") {
+            throw "Unexpected APK identity: applicationId=$appId versionName=$versionName versionCode=$versionCode"
+          }
           "Merged APK permissions:" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $permissionReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "APK debuggable: $debuggable" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK applicationId: $appId" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK versionName: $versionName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK versionCode: $versionCode" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           "$apkHash  $apkName" | Out-File -FilePath "APK-SHA256SUMS.txt" -Encoding ascii
           "APK: $apkName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $signatureReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      - name: Upload signed APK
+      - name: Publish verified 1.1.2 test APK directly to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
+          $releaseTag = "v1.1.2-rc.1"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.2.apk"
+          $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
+          if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
+            throw "Verified APK is missing; refusing to publish."
+          }
+          if (gh release view $releaseTag --repo $repo 2>$null) {
+            throw "Release $releaseTag already exists. Refusing to overwrite an existing Release or asset."
+          }
+          if (gh api "repos/$repo/git/ref/tags/$releaseTag" 2>$null) {
+            throw "Tag $releaseTag already exists. Refusing to alter it."
+          }
+          $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
+          $releaseNotes = @"
+Snapmaker U1 Monitor IC 1.1.2 — Standard Android (ARM64) — TEST PRERELEASE
+
+Built from source commit: $env:GITHUB_SHA
+Android versionCode: 4
+
+This test build moves the camera to the top of the monitor screen, places Refresh / Chamber Light / Show-Hide controls on one row, and reduces vertical spacing so the printer data fits below the camera.
+Camera snapshots use A/B image double-buffering and reject incomplete JPEG frames, retaining the last complete frame during refresh.
+The existing camera.start_monitor WebSocket heartbeat, chamber-light G-code, Device Admin screen lock, and >24-hour duration formatting are preserved.
+
+Physical verification on a real Snapmaker U1 is still required. This is a prerelease, not a stable release.
+"@
+          $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.2-rc.1 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
+          $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
+          if (!$release.prerelease) { throw "GitHub Release is not marked as a prerelease." }
+          $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
+          if (!$asset) { throw "APK was not attached to the GitHub Release." }
+          if ($asset.size -ne (Get-Item $apkPath).Length) { throw "Published APK size does not match the build output." }
+          if ($asset.digest -ne "sha256:$apkHash") { throw "Published APK SHA-256 does not match the build output." }
+          "Release URL: $($release.html_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK download URL: $($asset.browser_download_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload signed APK for build traceability only
         uses: actions/upload-artifact@v4
         with:
-          name: Snapmaker-U1-Monitor-IC-Android-1.1.1-${{ github.sha }}
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.2-${{ github.sha }}
           path: |
-            Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
+            Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
             APK-SIGNATURE.txt
             APK-SHA256SUMS.txt
             APK-PERMISSIONS.txt
