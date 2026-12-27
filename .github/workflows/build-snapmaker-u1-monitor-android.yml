@@ -117,8 +117,8 @@ jobs:
           }
           $signatureReport | Tee-Object -FilePath "APK-SIGNATURE.txt"
           $signatureText = $signatureReport -join "`n"
-          $expectedSigningCertificate = "CF:82:37:A6:20:C1:BA:9B:14:C1:A4:9C:03:34:63:96:CF:E2:65:5A:F3:93:9D:EE:42:06:03:82:1D:B8:B9:B4"
-          if (!$signatureText.Contains($expectedSigningCertificate)) {
+          $expectedSigningCertificate = "cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4"
+          if (!$signatureText.ToLowerInvariant().Contains($expectedSigningCertificate)) {
             throw "Signing certificate changed. Refusing to produce an APK that cannot update the existing Monitor installation."
           }
 
