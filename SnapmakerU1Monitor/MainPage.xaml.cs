@@ -984,9 +984,7 @@ public partial class MainPage : ContentPage
             context.PackageName!,
             (Android.Content.PM.PackageInfoFlags)0);
 
-        long versionCode = Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.P
-            ? packageInfo.LongVersionCode
-            : packageInfo.VersionCode;
+        long versionCode = packageInfo.LongVersionCode;
 
         if (string.IsNullOrWhiteSpace(packageInfo.VersionName) || versionCode <= 0)
             throw new InvalidDataException("Android returned an invalid installed Monitor version.");
@@ -1013,7 +1011,7 @@ public partial class MainPage : ContentPage
             return cachedSha;
         }
 
-        string installedApkPath = Android.App.Application.Context.PackageCodePath;
+        string? installedApkPath = Android.App.Application.Context.PackageCodePath;
         if (string.IsNullOrWhiteSpace(installedApkPath) || !File.Exists(installedApkPath))
             throw new IOException("Android could not locate the installed Monitor APK.");
 
@@ -1099,9 +1097,7 @@ public partial class MainPage : ContentPage
             if (string.IsNullOrWhiteSpace(archiveInfo.VersionName))
                 throw new InvalidDataException("The downloaded APK does not contain an application version.");
 
-            long versionCode = Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.P
-                ? archiveInfo.LongVersionCode
-                : archiveInfo.VersionCode;
+            long versionCode = archiveInfo.LongVersionCode;
 
             if (versionCode <= 0)
                 throw new InvalidDataException("The downloaded APK contains an invalid versionCode.");
