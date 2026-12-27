@@ -315,3 +315,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - The persisted latch is reset when the printer next reports an active `printing` or `paused` session. A successful Device Admin `LockNow()` does not clear it.
 - On startup with the persisted latch set, the app leaves KeepScreenOn released and re-evaluates Device Admin lock eligibility; the normal Android screen timeout remains the fallback when Device Admin is unavailable.
 - Source change commit is recorded below after the GitHub push; app version remains 1.1.4 / Android versionCode 8.
+
+
+## 2026-12-28 — Restore screen wake-up at the start of a new print
+- The print-start path now uses a tested edge detector: only a transition from non-printing to active `printing` or `paused` requests a wake. Transitions from idle, complete or standby are covered by regression cases; printing-to-paused does not issue duplicate wake requests.
+- `AndroidScreenController.WakeScreen()` now marshals to Android's UI thread, acquires the existing `ScreenBright | AcquireCausesWakeup` wake lock with a 3000 ms auto-release timeout, and applies `SetShowWhenLocked(true)` + `SetTurnScreenOn(true)` to the app's `MainActivity` instance. It no longer owns `KeepScreenOn`.
+- The caller explicitly invokes `SetKeepScreenOn(true)` immediately after the wake request, retaining the display for the duration of the print. The 15-minute idle release/latch remains responsible for turning this flag off; a subsequent print is the only reset.
+- Added six xUnit regression tests for idle/complete/standby/paused print-start transitions, duplicate wake suppression, and idle non-transition. CI remains configured with warning-as-error build/test/publish checks.

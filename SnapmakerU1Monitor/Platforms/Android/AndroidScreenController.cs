@@ -11,7 +11,7 @@ namespace SnapmakerU1Monitor;
 
 public class AndroidScreenController
 {
-    private const long ScreenWakeTimeoutMilliseconds = 7000;
+    private const long ScreenWakeTimeoutMilliseconds = 3000;
     private readonly Activity _activity;
     private readonly Context _appContext;
 
@@ -176,6 +176,13 @@ public class AndroidScreenController
 
     public void WakeScreen()
     {
+        if (!MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(WakeScreen);
+            Diagnostics.Log("SCREEN WAKE REQUEST MARSHALLED TO ANDROID UI THREAD");
+            return;
+        }
+
         try
         {
             Android.Views.Window? window = _activity.Window;
@@ -191,39 +198,45 @@ public class AndroidScreenController
                 return;
             }
 
+            // A short screen-bright wake lock turns the display on even when
+            // the device is locked or the display has gone to sleep.
+            if (_screenWakeLock != null)
+            {
+                if (_screenWakeLock.IsHeld)
+                    _screenWakeLock.Release();
+
+                _screenWakeLock.Acquire(ScreenWakeTimeoutMilliseconds);
+            }
+
+            // Platform.CurrentActivity is MainActivity for this MAUI app.
+            // Set the lock-screen/window behavior on that Activity instance.
             if (OperatingSystem.IsAndroidVersionAtLeast(27))
             {
-                // Android 8.1+: use the Activity APIs recommended by Android.
-                // This can show the Activity over the lock screen, but does not
-                // bypass a secure PIN, pattern, password or biometric lock.
-                _activity.SetShowWhenLocked(true);
-                _activity.SetTurnScreenOn(true);
-                window.AddFlags(WindowManagerFlags.KeepScreenOn);
+                if (_activity is MainActivity mainActivity)
+                {
+                    mainActivity.SetShowWhenLocked(true);
+                    mainActivity.SetTurnScreenOn(true);
+                }
+                else
+                {
+                    _activity.SetShowWhenLocked(true);
+                    _activity.SetTurnScreenOn(true);
+                }
             }
             else
             {
                 // Compatibility path for older Android versions such as LG G2.
                 window.AddFlags(
-                    WindowManagerFlags.KeepScreenOn |
                     WindowManagerFlags.ShowWhenLocked |
                     WindowManagerFlags.DismissKeyguard |
                     WindowManagerFlags.TurnScreenOn);
             }
 
-            // Retain a short wake lock as an OEM fallback.
-            if (_screenWakeLock != null)
-            {
-                if (_screenWakeLock.IsHeld)
-                {
-                    _screenWakeLock.Release();
-                }
-
-                _screenWakeLock.Acquire(ScreenWakeTimeoutMilliseconds);
-            }
-
             Diagnostics.Log(
                 "SCREEN WAKE REQUESTED; API=" +
-                Build.VERSION.SdkInt);
+                Build.VERSION.SdkInt +
+                "; WAKELOCK_AUTO_RELEASE_MS=" +
+                ScreenWakeTimeoutMilliseconds);
         }
         catch (Exception ex)
         {

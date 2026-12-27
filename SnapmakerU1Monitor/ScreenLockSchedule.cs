@@ -21,6 +21,11 @@ public static class ScreenLockSchedule
     public static bool IsLockDue(DateTime? deadlineUtc, DateTime nowUtc) =>
         deadlineUtc.HasValue && nowUtc >= deadlineUtc.Value;
 
+    public static bool ShouldWakeOnPrintStart(
+        bool previousPrintWasActive,
+        bool currentPrintIsActive) =>
+        !previousPrintWasActive && currentPrintIsActive;
+
     public static bool ShouldKeepScreenOn(
         bool printIsActive,
         DateTime? deadlineUtc,

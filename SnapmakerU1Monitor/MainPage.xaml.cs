@@ -2019,12 +2019,14 @@ public partial class MainPage : ContentPage
             }
             else if (printIsActive)
             {
-                if (!_printWasActive)
+                if (ScreenLockSchedule.ShouldWakeOnPrintStart(
+                    _printWasActive,
+                    printIsActive))
                 {
                     wakeScreen = true;
 
                     Diagnostics.Log(
-                        "NEW PRINT DETECTED");
+                        "NEW PRINT DETECTED - SCREEN WAKE REQUESTED");
                 }
 
                 _printWasActive = true;
@@ -2073,8 +2075,13 @@ public partial class MainPage : ContentPage
 
             if (wakeScreen)
             {
-                await MainThread.InvokeOnMainThreadAsync(
-                    () => _screenController?.WakeScreen());
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    // Wake the display/Activity first, then explicitly hold
+                    // the screen on for the duration of the active print.
+                    _screenController?.WakeScreen();
+                    _screenController?.SetKeepScreenOn(true);
+                });
 
                 // LG G2 already wakes correctly. Other Android phones
                 // receive a local notification instead of relying only

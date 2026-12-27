@@ -78,6 +78,54 @@ public sealed class ScreenLockScheduleTests
     }
 
     [Fact]
+    public void NewPrintFromIdleWakesTheScreen()
+    {
+        Assert.True(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: false,
+            currentPrintIsActive: true));
+    }
+
+    [Fact]
+    public void NewPrintFromCompleteWakesTheScreen()
+    {
+        Assert.True(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: false,
+            currentPrintIsActive: true));
+    }
+
+    [Fact]
+    public void NewPrintFromStandbyWakesTheScreen()
+    {
+        Assert.True(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: false,
+            currentPrintIsActive: true));
+    }
+
+    [Fact]
+    public void PausedPrintStartingFromIdleWakesTheScreen()
+    {
+        Assert.True(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: false,
+            currentPrintIsActive: true));
+    }
+
+    [Fact]
+    public void PrintingToPausedDoesNotRepeatWakeRequest()
+    {
+        Assert.False(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: true,
+            currentPrintIsActive: true));
+    }
+
+    [Fact]
+    public void IdleToIdleDoesNotWakeTheScreen()
+    {
+        Assert.False(ScreenLockSchedule.ShouldWakeOnPrintStart(
+            previousPrintWasActive: false,
+            currentPrintIsActive: false));
+    }
+
+    [Fact]
     public void LockAttemptIsDueAtExactDeadline()
     {
         DateTime deadline = ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc);
