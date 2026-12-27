@@ -10,19 +10,19 @@ namespace SnapmakerU1Monitor
         public static event Action? ActivityResumed;
         public static event Action? ActivityPaused;
 
-        public static bool IsResumed { get; private set; }
+        public static bool IsActivityResumed { get; private set; }
 
         protected override void OnResume()
         {
             base.OnResume();
 
-            IsResumed = true;
+            IsActivityResumed = true;
             ActivityResumed?.Invoke();
         }
 
         protected override void OnPause()
         {
-            IsResumed = false;
+            IsActivityResumed = false;
             ActivityPaused?.Invoke();
 
             base.OnPause();
