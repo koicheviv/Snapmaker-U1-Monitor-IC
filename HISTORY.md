@@ -270,3 +270,16 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Added a separate, manual **Check test version (RC)** action. The existing **Check version** still excludes prereleases and searches stable Monitor APK releases only.
 - Updated the GitHub README to describe the current Standard Android app accurately, including Device Admin screen lock, camera/light controls, manual updater, ARM64 package and independent-project status. A Bulgarian forum presentation is prepared separately.
 - Publication and update test are pending CI and user installation/verification. No stable Release or existing tag/asset is to be modified.
+
+
+## 2026-12-28 — 1.1.2-rc.4 published; manual RC update check added
+- App-source commit `882bce0559c1ee6e360d14a0336bfe24825ffaf8`; app version `1.1.2`, Android versionCode `5`.
+- Added a separate, explicitly manual **Check test version (RC)** Settings action. The existing **Check version** path remains stable-only. The RC check uses the same asset size, SHA-256, package identity and version validation; there are still no automatic/background update checks.
+- Added RC4 to the Standard Android workflow with a fresh tag and a fail-closed duplicate Release/tag check.
+- Build run `52184231125` completed successfully. Published prerelease: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4
+- APK asset `Snapmaker-U1-Monitor-IC-Android-1.1.2.apk`; 21,877,474 bytes; SHA-256 `b24d22891ca355154ee0caa9bb71d4093a8981d9acea1a63b12f848a5274dbc7`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.2-rc.4/Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
+- Signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4` is unchanged. The release's target/source commit is `882bce0559c1ee6e360d14a0336bfe24825ffaf8`.
+- Source archive `Snapmaker-U1-Monitor-IC-source-882bce0559c1ee6e360d14a0336bfe24825ffaf8.zip`; 3,109,019 bytes; SHA-256 `4a2c0ef34dda84d6c57d043dbf64384e48a32a0a974a015ecd7184789542ecb0`. Artifact page: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52184231125/artifacts/18006345988; artifact ID `18006345988`. APK traceability artifact ID `18006680466`.
+- Duplicate attempt run `52184552040` built and signed successfully but failed at Publisher because RC4 already existed. Existing Release/asset were preserved. Its source archive artifact ID is `18005772167`.
+- Updated public default-branch README (docs-only commit `27d150a998f2ed45424b6ef8d5e4f0e7872fe51b`) and feature-branch README (docs-only commit `dc9701e1d34d8b4e8a6a923fdf9908bf57780128`) to link RC4. No application source was merged into `master`.
+- Stable latest remains `v1.1.0`. RC4 is a TEST prerelease; stable `v1.1.2` remains blocked on physical U1 verification and user update/install testing.
