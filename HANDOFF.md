@@ -5,7 +5,8 @@
 ## Current versions and release state
 - Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
 - Older test prereleases remain available: `v1.1.1-rc.1` (1.1.1 / code 3) and `v1.1.2-rc.3` (1.1.2 / code 4). Do not alter either release or asset.
-- Latest test prerelease: **`v1.1.2-rc.4`**, app version `1.1.2`, Android `versionCode=5`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4
+- Latest published test prerelease before this build: **`v1.1.2-rc.4`**, app version `1.1.2`, Android `versionCode=5`.
+- Next test target being prepared: **`v1.1.2-rc.5`**, app version `1.1.2`, Android `versionCode=6`. This is a separate prerelease to let RC4's new manual RC updater check a higher version code. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4
 - APK: `Snapmaker-U1-Monitor-IC-Android-1.1.2.apk`; 21,877,474 bytes; SHA-256 `b24d22891ca355154ee0caa9bb71d4093a8981d9acea1a63b12f848a5274dbc7`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.2-rc.4/Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
 - RC4 tag and APK source commit: `882bce0559c1ee6e360d14a0336bfe24825ffaf8`. Package ID remains `com.companyname.snapmakeru1monitor`; signing certificate SHA-256 remains `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Build run `52184231125` completed successfully (all steps). It verified the ARM64 signed APK, app identity/version, manifest permissions, `debuggable=false`, signing certificate and Release asset size/digest.
@@ -34,8 +35,14 @@
 - Manual update check is only in Settings. **Check version** is stable-only. **Check test version (RC)** is a separate, explicitly manual path that includes prereleases. Both validate APK size, SHA-256, package identity and version before offering the official download. Never check automatically at startup or in background.
 
 ## Next tasks — physical update verification
-- Install RC4 over the currently installed Monitor version without uninstalling. VersionCode 5 is higher than RC1 (3) and RC3 (4); the package ID and signing certificate are unchanged.
-- In Settings, choose **Check test version (RC)**. Confirm the app finds `v1.1.2-rc.4`, reports available version `1.1.2 (5)`, validates the APK and opens the official GitHub download. The regular **Check version** must continue to ignore prereleases.
-- Download the APK, run Android's normal update installer and confirm it updates in place. Check that printer settings remain present.
+- Older installed builds (RC1/RC3 and stable 1.1.0) do not contain the new **Check test version (RC)** action; their existing **Check version** checks stable releases only. Install RC4 manually over the current app without uninstalling (versionCode 5, same package ID and signing certificate).
+- After RC5 is published, open Settings in RC4 and choose **Check test version (RC)**. Confirm it finds `v1.1.2-rc.5`, reports available version `1.1.2 (6)`, validates APK size/SHA/package/version and opens the official GitHub download. The regular **Check version** must continue to ignore prereleases.
+- Download/install RC5 using Android's normal update installer. Confirm the update is in-place and printer settings remain present.
 - Then test screen retention while printing, 15-minute idle timer, Device Admin activation/auto-lock, camera stop/resume at deadline/unlock, camera layout/flicker, chamber light, stable-only version check and all prior U1 behavior.
 - Stable `v1.1.2` must not be published until required real-U1 physical verification passes. Preserve every previous Release and asset.
+
+
+## 2026-12-28 — RC5 updater validation target prepared
+- RC5 is a deliberate follow-up test package because earlier installed versions cannot see prereleases with their original stable-only updater. RC4 is installed manually first; RC4's **Check test version (RC)** then checks the higher-code RC5.
+- Prepared app version `1.1.2` / Android versionCode `6`, tag `v1.1.2-rc.5`; RC4 remains unchanged.
+- RC5 must be a TEST prerelease only. Do not publish stable `v1.1.2` until real-U1 verification is complete.
