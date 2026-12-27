@@ -64,6 +64,12 @@ public static class AppLocalization
         ["printer_error_prefix"] = "Printer message:",
         ["connection_timeout"] = "The connection timed out after 5 seconds.",
         ["invalid_response"] = "The printer returned data in an unexpected format:",
+        ["camera_title"] = "CAMERA",
+        ["camera_refresh"] = "REFRESH",
+        ["camera_waiting"] = "Camera offline / waiting",
+        ["camera_light_on"] = "CHAMBER LIGHT: ON",
+        ["camera_light_off"] = "CHAMBER LIGHT: OFF",
+        ["camera_light_error"] = "Unable to change chamber light.",
     };
 
     private static readonly Dictionary<string, string> Bulgarian = new()
@@ -120,6 +126,12 @@ public static class AppLocalization
         ["printer_error_prefix"] = "Съобщение от принтера:",
         ["connection_timeout"] = "Връзката изтече след 5 секунди.",
         ["invalid_response"] = "Принтерът върна данни в неочакван формат:",
+        ["camera_title"] = "КАМЕРА",
+        ["camera_refresh"] = "ОБНОВИ",
+        ["camera_waiting"] = "Камерата не е достъпна / изчакване",
+        ["camera_light_on"] = "ОСВЕТЛЕНИЕ: ВКЛ.",
+        ["camera_light_off"] = "ОСВЕТЛЕНИЕ: ИЗКЛ.",
+        ["camera_light_error"] = "Неуспешна промяна на осветлението.",
     };
 
     public static string CurrentLanguage => _language;
