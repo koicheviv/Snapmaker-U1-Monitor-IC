@@ -3,7 +3,7 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file from first to last line. Verify the live repository, branch, HEAD, workflows and Releases only after that. Never rely on summaries or old chat state.
 
 ## Current versions and release state
-- Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
+- Latest confirmed stable at this update: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0. Older CI run `52190372346` (source `b76cd4c`) is still executing a 1.1.3 build; verify whether it creates `v1.1.3` before reporting stable status.
 - Previous test prereleases remain available: `v1.1.1-rc.1` (1.1.1 / code 3), `v1.1.2-rc.3` (1.1.2 / code 4), and `v1.1.2-rc.4` (1.1.2 / code 5). Never alter their tags or APK assets.
 - Latest test prerelease: **`v1.1.2-rc.5`**, app version `1.1.2`, Android `versionCode=6`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.5
 - RC5 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.2.apk`; 21,877,474 bytes; SHA-256 `74ada22715eb16f92dab3d029f0547cbff002c6f2fbe2d28e68adc892125a0a9`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.2-rc.5/Snapmaker-U1-Monitor-IC-Android-1.1.2.apk
@@ -12,7 +12,8 @@
 - RC5 source archive: `Snapmaker-U1-Monitor-IC-source-fc10d2fd3da0347bdb8d3c36002a5bac3dd69968.zip`; 3,091,385 bytes; SHA-256 `d7e0406e94521c8d0ea5f2dd0d3a11904edc850cc9a8f54cfd846b3390253808`. Actions artifact page: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52185811998/artifacts/18006552487
 - APK traceability artifact ID: `18005314408` (internal only; the user download is the Release asset above).
 - Run `52184552040` also built and signed successfully but its Publisher step refused to reuse `v1.1.2-rc.4`, which was already published by run 26. This is intentional duplicate-release protection; it did not alter the Release or APK. Its source archive artifact ID is `18005772167`.
-- App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master`; the default-branch README now links RC5 as current TEST and RC4 as previous TEST. The feature-branch README is synchronized.
+- App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master`; the default-branch README links RC5 as current TEST and RC4 as previous TEST. The feature-branch README is synchronized.
+- Current source candidate: **1.1.4 / Android versionCode 8**, source commit `6b77b3efba5332671013599b9d107b98cc832334`; Actions run `52191061925` is queued behind the older run. Intended stable tag: `v1.1.4`; never reuse versionCode 7 or overwrite any existing tag/asset.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
@@ -28,17 +29,18 @@
 - Camera snapshot interval 1500 ms while expanded/foreground; WebSocket `camera.start_monitor` heartbeat every 10 s; printer status polling remains independent at 3 s.
 - Camera uses two Image buffers; discard invalid/incomplete JPEGs and retain last valid frame.
 - Preserve chamber-light G-code, panel persistence/lifecycle stop-resume, Device Admin force-lock and strong-auth warning, notifications, and `TimeSpan.TotalHours` / date-aware ETA.
-- Screen timer starts after print end and when the app first observes any non-printing/idle state after startup. After 15 minutes, stop camera snapshot + heartbeat loops, clear `WindowManagerFlags.KeepScreenOn` on Android UI thread, then call `LockNow()` only after confirming Device Admin is active. If inactive, show a clear prompt; Settings has `Enable Screen Auto-Lock (Device Admin)`.
+- Screen timer starts after print end and when the app first observes any non-printing/idle state after startup. At 15 minutes, stop camera snapshot + heartbeat loops and clear `WindowManagerFlags.KeepScreenOn` on the Android UI thread. A session latch keeps it disabled for the rest of that idle session, even after successful `LockNow()`; only a new `printing`/`paused` print session resets it. Without Device Admin, rely on Android's normal screen timeout. With Device Admin, call `LockNow()`; if Device Admin is enabled after the deadline, request the lock immediately when the app returns from Android Settings. Do not prompt for Device Admin at startup; Settings offers `Enable Device Admin Auto-Lock`.
 - Camera monitoring stops immediately at the 15-minute post-print deadline and whenever Android pauses the Activity / locks the display.
 - No phone CAMERA, location, storage or media permissions. Expected permissions include INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK and POST_NOTIFICATIONS.
 - Manual update check is only in Settings. **Check version** is stable-only. **Check test version (RC)** is a separate, explicitly manual path that includes prereleases. Both validate APK size, SHA-256, package identity and version before offering the official download. Never check automatically at startup or in background.
+- Deterministic regression tests now cover the 15-minute timeout, permanent per-session KeepScreenOn release, new-print reset, retry behavior and JPEG marker/size validation. CI runs `dotnet test`, explicit Android ARM64 `dotnet build`, and signed `dotnet publish` with `-warnaserror`; require 0 warnings and 0 errors.
 
 ## Next tasks — physical update verification
 - Older installed builds do not contain the new **Check test version (RC)** action. Install RC4 manually over the current app without uninstalling (versionCode 5, same package ID and signing certificate).
 - RC5 is now published. In Settings on RC4 choose **Check test version (RC)**. Confirm it finds `v1.1.2-rc.5`, reports available version `1.1.2 (6)`, validates APK size/SHA/package/version and opens the official GitHub download. The regular **Check version** must continue to ignore prereleases.
 - Download/install RC5 using Android's normal update installer. Confirm the update is in-place, the app opens normally, and printer settings remain present.
 - The 15-minute screen timer starts when the app observes the transition out of `printing`/`paused`; if opened after the print has already ended, it starts at the first successful non-printing status poll. Polling is every 3 seconds. On expiry the app clears KeepScreenOn and calls Device Admin `LockNow()` if active; otherwise it falls back to the device's ordinary screen timeout and logs/shows the missing-admin condition.
-- Then test screen retention while printing, 15-minute idle timer, Device Admin activation/auto-lock, camera stop/resume at deadline/unlock, camera layout/flicker, chamber light, stable-only version check and all prior U1 behavior.
+- Then test screen retention while printing, 15-minute idle timer with Device Admin both disabled and enabled, enabling Device Admin after timeout, camera stop/resume at deadline/unlock, camera layout/flicker, chamber light, stable-only version check and all prior U1 behavior.
 - Stable `v1.1.2` must not be published until required real-U1 physical verification passes. Preserve every previous Release and asset.
 
 

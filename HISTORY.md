@@ -298,3 +298,13 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Public default-branch README now identifies RC5 (versionCode 6) as the current TEST build and RC4 (versionCode 5) as the previous test build; documentation-only commit `7b84527eb936af798f80360e2c2cbdac24f0450a`.
 - Feature-branch README was synchronized in documentation-only commit `98cd938194d19d92db90cdffc95cf6661c2138d4`. App source remains on the feature branch and has not been merged into `master`.
 - HANDOFF was verified and corrected to show RC5 as latest; current screen-lock behavior and the remaining physical test checklist are recorded there.
+
+
+## 2026-12-28 — KeepScreenOn session latch, optional Device Admin and strict CI checks
+- User clarified the required behavior: after the 15-minute non-printing deadline, `KeepScreenOn` must remain off for the entire current idle session, regardless of Device Admin state, until a new print starts. Without Device Admin, Android's normal screen timeout is relied on. Device Admin is opt-in from Settings using **Enable Device Admin Auto-Lock**; no startup prompt is allowed.
+- Source commit `2b073fc2c8b79c64c038bef75cb9e6960bcac591` introduced the release latch and updated the regression tests; its queued run `52191016710` was superseded/cancelled by the follow-up commit before building.
+- Follow-up source commit `6b77b3efba5332671013599b9d107b98cc832334` clarified the timeout notice and screen policy call. It removes the startup Device Admin prompt. When the user enables Device Admin after the deadline and returns to the app, the app requests `LockNow()` immediately. A successful lock does not clear the session latch; only a new active print resets it.
+- Extracted the screen-lock schedule into `ScreenLockSchedule.cs` and added deterministic xUnit tests for the 15-minute timer, system-timeout fallback, persistent latch, retry window and new-print reset. The JPEG validator tests remain in place. The regression test suite has 14 tests total.
+- Current candidate: app version `1.1.4` / Android `versionCode=8`, intended stable tag `v1.1.4`. Signing identity and package ID remain unchanged. The workflow now requires `dotnet test`, explicit Android ARM64 `dotnet build`, and signed `dotnet publish` with warnings treated as errors.
+- CI run `52190372346` for the earlier `1.1.3` / code 7 commit `b76cd4c` is still in progress and may publish its earlier workflow output. Check its actual Release outcome before final reporting; do not overwrite it. CI run `52191061925` for the corrected current candidate is queued.
+- Physical Snapmaker U1 / phone verification has not been performed by the assistant. Report it separately from automated test/build results; do not claim hardware checks passed.
