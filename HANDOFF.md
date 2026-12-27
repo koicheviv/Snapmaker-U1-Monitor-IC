@@ -106,3 +106,69 @@ Add a collapsible **CAMERA** panel to the Standard Android main monitor screen o
 - The successful build log confirms compilation but does not confirm a distributable signed APK was collected or uploaded.
 - Next packaging task: update the Standard Android workflow to publish an ARM64 APK signed with the original application's existing keystore. Use GitHub Actions secrets named `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The base64 secret contains the original keystore bytes. Never put the keystore or passwords in source control or chat.
 - Package version remains `1.1.0` / Android version code `2`. Upload APK and commit-pinned source ZIP as Actions artifacts first. Do not modify or add assets to `v1.0.0`; create a separate `v1.1.0` Release only after signed APK identity/signature/hash and physical-printer verification have been completed.
+
+
+## GitHub Release publishing procedure — REQUIRED, reusable
+
+**The supported publishing method is GitHub Actions + GitHub CLI (`gh`) using the workflow's built-in token.** Do not stop at uploading an Actions artifact. An Actions artifact is only an intermediate build output; the final APK must be attached to a GitHub Release.
+
+### Proven mechanism
+
+The existing Spool Loader publishing workflow in this repository demonstrates the working mechanism:
+- Workflow permission: `permissions: contents: write`.
+- Authentication: set `GH_TOKEN: ${{ github.token }}` in the publishing step. No personal token needs to be exposed in source or chat.
+- Publish with GitHub CLI: `gh release create` for a new version/tag, or `gh release upload` when adding an asset to an already-created release.
+- Verify with `gh release view` and the GitHub Releases API.
+
+The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` contains an example of `gh release upload`, but **must not be copied as-is**: it used `--clobber` against the existing `v1.0.0` tag and downloaded the APK from the separate `koicheviv/test` repository. Those actions are not acceptable for the Monitor release. Never use `--clobber` for stable assets.
+
+### Required procedure for a new Standard Android release
+
+1. Build and verify the signed ARM64 APK. Keep the APK as a workflow artifact for traceability, but do not treat that artifact as the public download.
+2. Enforce the physical Snapmaker U1 verification requirements in this HANDOFF before publication. Publication must not run merely because a build succeeded.
+3. In the publishing job, set:
+   ```yaml
+   permissions:
+     contents: write
+   ```
+   and expose the built-in token only to the release step:
+   ```yaml
+   env:
+     GH_TOKEN: ${{ github.token }}
+   ```
+4. Check that the intended new tag does not already exist. For this task the intended tag is `v1.1.0`; do not touch `v1.0.0`.
+5. Create a separate release and attach the verified APK directly:
+   ```bash
+   gh release create v1.1.0 Snapmaker-U1-Monitor-IC-Android-1.1.0.apk \
+     --repo koicheviv/Snapmaker-U1-Monitor-IC \
+     --title "Snapmaker U1 Monitor IC v1.1.0 – Standard Android" \
+     --notes "Standard Android 1.1.0. Built from commit 717cdf6e51b1cbb535e15d6574099236e446b04e. Physical printer verification: record the actual result here."
+   ```
+   The APK path must point to the exact verified APK downloaded/copied from the successful build output. Never substitute a different build or an unverified artifact.
+6. If the release object has already been created but the asset still needs attaching, use:
+   ```bash
+   gh release upload v1.1.0 Snapmaker-U1-Monitor-IC-Android-1.1.0.apk \
+     --repo koicheviv/Snapmaker-U1-Monitor-IC
+   ```
+   Do not add `--clobber`. If the asset name already exists, stop and investigate rather than replacing it.
+7. Verify the published release and asset:
+   ```bash
+   gh release view v1.1.0 --repo koicheviv/Snapmaker-U1-Monitor-IC \
+     --json url,tagName,assets \
+     --jq '.url, .tagName, (.assets[] | [.name, .size, .digest, .url] | @tsv)'
+   ```
+   Compare the asset name, byte size and SHA-256 digest with the locally verified APK. Also confirm the release URL and direct browser download URL from the API. Record the final values below.
+8. Keep the previous releases and assets intact. Each app version gets a new tag/release; never replace the stable `v1.0.0` assets.
+
+### Current Standard Android publication gate
+
+- Successful signed ARM64 build: Actions run #13, ID `52128297179`, commit `717cdf6e51b1cbb535e15d6574099236e446b04e`.
+- Build artifact exists, but an Actions artifact is not a public Release asset.
+- Physical Snapmaker U1 camera/LED/behavior verification has not yet been recorded.
+- Therefore `v1.1.0` must not be published until that physical verification is completed and its result is recorded. The publishing mechanism above is ready to use after the gate is satisfied.
+
+### Confirmed repository state when this procedure was added
+
+- Feature branch `feature/u1-camera-standard-android` head: `717cdf6e51b1cbb535e15d6574099236e446b04e`.
+- Existing Monitor Release `v1.0.0` is present and must remain unchanged.
+- Spool Loader Releases in this same repository demonstrate that Release assets are uploaded successfully through GitHub Actions/GitHub CLI. Their tags are separate from the Monitor version tags.
