@@ -59,6 +59,9 @@ public sealed class ChamberCameraService
         if (imageBytes.Length == 0)
             throw new InvalidDataException("The camera returned an empty image.");
 
+        if (imageBytes.Length > 4_000_000)
+            throw new InvalidDataException("The camera image is larger than the allowed 4 MB limit.");
+
         return imageBytes;
     }
 
@@ -175,5 +178,18 @@ public sealed class ChamberCameraService
             await _controlHttp.SendAsync(request, token);
 
         response.EnsureSuccessStatusCode();
+
+        string responseJson =
+            await response.Content.ReadAsStringAsync(token);
+
+        using JsonDocument result = JsonDocument.Parse(responseJson);
+
+        if (result.RootElement.TryGetProperty("error", out _))
+            throw new HttpRequestException(
+                "The printer rejected the chamber light command.");
+
+        if (!result.RootElement.TryGetProperty("result", out _))
+            throw new InvalidDataException(
+                "The printer returned an unexpected chamber light response.");
     }
 }
