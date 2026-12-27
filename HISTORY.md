@@ -262,3 +262,11 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - GitHub Release points to source commit `9e7dc15...`; signing certificate SHA-256 matches the preserved 1.1.0 certificate `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Run `52181108640` built and signed later source commit `362d913f16c6122e23dcb259a3bee060eb996893` successfully, including the Android API-level guard for package version properties. Publisher then exited 1 because Release `v1.1.2-rc.3` already exists. This is intentional protection against overwriting the already-published prerelease asset, not a compilation or signing failure. Its source archive was uploaded as artifact ID `18005780177`; APK artifact upload was skipped because publishing failed first.
 - Preserve rc.3 unchanged. Physical Snapmaker U1 validation is still required; no stable 1.1.2 release has been published.
+
+
+## 2026-12-28 — RC4 manual update-channel test preparation
+- Current pre-change branch head: `beacf250ec98a85d80215473f53501371e9bd593`; existing published `v1.1.2-rc.3` remains unchanged and is based on `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`.
+- Prepared app version `1.1.2` / Android versionCode `5` for a new, unique test prerelease `v1.1.2-rc.4`, allowing Android in-place update over versionCode 3 or 4.
+- Added a separate, manual **Check test version (RC)** action. The existing **Check version** still excludes prereleases and searches stable Monitor APK releases only.
+- Updated the GitHub README to describe the current Standard Android app accurately, including Device Admin screen lock, camera/light controls, manual updater, ARM64 package and independent-project status. A Bulgarian forum presentation is prepared separately.
+- Publication and update test are pending CI and user installation/verification. No stable Release or existing tag/asset is to be modified.
