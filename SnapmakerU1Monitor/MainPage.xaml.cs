@@ -895,7 +895,7 @@ public partial class MainPage : ContentPage
         return value.Length == 64 && value.All(Uri.IsHexDigit);
     }
 
-    private async Task<OfficialMonitorRelease> GetLatestOfficialMonitorReleaseAsync()
+    private async Task<OfficialMonitorRelease> GetLatestOfficialMonitorReleaseAsync(bool includePrereleases = false)
     {
         using HttpClient client = CreateMonitorUpdateHttpClient();
         using HttpResponseMessage response = await client.GetAsync(MonitorReleaseApiUrl);
@@ -907,14 +907,14 @@ public partial class MainPage : ContentPage
             throw new InvalidDataException("GitHub returned an unexpected Releases response.");
 
         // This repository also contains Spool Loader releases. Select only releases
-        // that contain the Standard Android Monitor APK; ignore drafts and prereleases.
+        // that contain the Standard Android Monitor APK. The regular check is stable-only;
+        // the separate, explicitly manual test check may include prereleases.
         foreach (JsonElement release in document.RootElement.EnumerateArray())
         {
-            if (JsonBoolean(release, "draft", true) ||
-                JsonBoolean(release, "prerelease", false))
-            {
+            bool isDraft = JsonBoolean(release, "draft", true);
+            bool isPrerelease = JsonBoolean(release, "prerelease", false);
+            if (isDraft || (isPrerelease && !includePrereleases))
                 continue;
-            }
 
             if (!release.TryGetProperty("assets", out JsonElement assets) ||
                 assets.ValueKind != JsonValueKind.Array)
@@ -971,7 +971,9 @@ public partial class MainPage : ContentPage
         }
 
         throw new InvalidDataException(
-            "No published stable Snapmaker U1 Monitor Standard Android APK was found in GitHub Releases.");
+            includePrereleases
+                ? "No published Snapmaker U1 Monitor Standard Android test APK was found in GitHub Releases."
+                : "No published stable Snapmaker U1 Monitor Standard Android APK was found in GitHub Releases.");
     }
 
     private static OfficialMonitorApkInfo GetInstalledMonitorApkInfo()
@@ -1130,7 +1132,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task CheckOfficialMonitorReleaseAsync()
+    private async Task CheckOfficialMonitorReleaseAsync(bool includePrereleases = false)
     {
         if (_versionCheckInProgress)
             return;
@@ -1140,20 +1142,24 @@ public partial class MainPage : ContentPage
         {
             Android.Widget.Toast.MakeText(
                 Android.App.Application.Context,
-                "Checking official Monitor release…",
+                includePrereleases
+                    ? "Checking official Monitor test release…"
+                    : "Checking official Monitor stable release…",
                 Android.Widget.ToastLength.Short)?.Show();
 
             OfficialMonitorApkInfo installed = await Task.Run(GetInstalledMonitorApkInfo);
             string installedSha = await Task.Run(() =>
                 GetOrCreateInstalledMonitorApkSha256(installed.VersionName, installed.VersionCode));
 
-            OfficialMonitorRelease release = await GetLatestOfficialMonitorReleaseAsync();
+            OfficialMonitorRelease release = await GetLatestOfficialMonitorReleaseAsync(includePrereleases);
 
             if (installedSha.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 await DisplayAlertAsync(
                     "Snapmaker U1 Monitor IC",
-                    "The installed APK SHA-256 matches the official release."
+                    includePrereleases
+                        ? "The installed APK SHA-256 matches the published test release."
+                        : "The installed APK SHA-256 matches the official stable release."
                     + Environment.NewLine + "Installed version: " + installed.VersionName
                     + " (" + installed.VersionCode + ")"
                     + Environment.NewLine + Environment.NewLine + "You are up to date.",
@@ -1167,7 +1173,9 @@ public partial class MainPage : ContentPage
             if (available.VersionCode > installed.VersionCode)
             {
                 bool download = await DisplayAlertAsync(
-                    "Monitor update available",
+                    includePrereleases
+                        ? "Monitor test update available"
+                        : "Monitor update available",
                     "Installed: " + installed.VersionName + " (" + installed.VersionCode + ")"
                     + Environment.NewLine + "Available: " + available.VersionName + " (" + available.VersionCode + ")"
                     + Environment.NewLine + "Release: " + release.TagName
@@ -1187,11 +1195,11 @@ public partial class MainPage : ContentPage
             {
                 string message = available.VersionCode == installed.VersionCode
                     ? "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
-                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + (includePrereleases ? "Latest test release: " : "Latest stable release: ") + available.VersionName + " (" + available.VersionCode + ")"
                         + Environment.NewLine + Environment.NewLine
                         + "No newer version is available. The installed and published APK fingerprints differ."
                     : "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
-                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + (includePrereleases ? "Latest test release: " : "Latest stable release: ") + available.VersionName + " (" + available.VersionCode + ")"
                         + Environment.NewLine + Environment.NewLine
                         + "The installed version is newer. A downgrade will not be offered.";
 
@@ -1213,7 +1221,7 @@ public partial class MainPage : ContentPage
         }
     }
 #else
-    private Task CheckOfficialMonitorReleaseAsync()
+    private Task CheckOfficialMonitorReleaseAsync(bool includePrereleases = false)
     {
         return DisplayAlertAsync(
             "Version check",
@@ -1229,6 +1237,7 @@ public partial class MainPage : ContentPage
         try
         {
             const string checkVersionOption = "Check version";
+            const string checkTestVersionOption = "Check test version (RC)";
             const string enableScreenAutoLockOption = "Enable Screen Auto-Lock (Device Admin)";
             const string screenAutoLockEnabledOption = "Screen Auto-Lock: Enabled";
             const string changeIpOption = "Change printer IP";
@@ -1246,6 +1255,7 @@ public partial class MainPage : ContentPage
                 "Close",
                 null,
                 checkVersionOption,
+                checkTestVersionOption,
                 screenAutoLockOption,
                 changeIpOption,
                 advancedPortOption,
@@ -1254,6 +1264,10 @@ public partial class MainPage : ContentPage
             if (action == checkVersionOption)
             {
                 await CheckOfficialMonitorReleaseAsync();
+            }
+            else if (action == checkTestVersionOption)
+            {
+                await CheckOfficialMonitorReleaseAsync(includePrereleases: true);
             }
             else if (action == enableScreenAutoLockOption ||
                      action == screenAutoLockEnabledOption)
