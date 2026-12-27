@@ -84,6 +84,7 @@ jobs:
             --configuration Release `
             --framework net10.0-android `
             --runtime android-arm64 `
+            -p:RuntimeIdentifiers=android-arm64 `
             -p:AndroidPackageFormat=apk `
             -p:AndroidKeyStore=true `
             "-p:AndroidSigningKeyStore=$env:ANDROID_KEYSTORE_PATH" `
@@ -92,13 +93,17 @@ jobs:
             "-p:AndroidSigningStorePass=$env:ANDROID_KEYSTORE_PASSWORD"
 
           $apks = @(Get-ChildItem -Path "SnapmakerU1Monitor/bin/Release" -Filter "*.apk" -File -Recurse)
-          if ($apks.Count -ne 1) {
-            throw "Expected exactly one APK from the ARM64 publish, found $($apks.Count)."
+          Write-Host "APK files produced by ARM64 publish:"
+          $apks | ForEach-Object { Write-Host $_.FullName }
+
+          $arm64Apks = @($apks | Where-Object { $_.FullName -match '[\\/]android-arm64[\\/]' })
+          if ($arm64Apks.Count -ne 1) {
+            throw "Expected exactly one APK in the android-arm64 output, found $($arm64Apks.Count). See the paths listed above."
           }
 
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.0.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
-          Copy-Item $apks[0].FullName $apkPath -Force
+          Copy-Item $arm64Apks[0].FullName $apkPath -Force
 
           $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
           $apksigner = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "apksigner.bat" -File -Recurse |
