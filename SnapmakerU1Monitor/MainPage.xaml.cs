@@ -75,6 +75,7 @@ public partial class MainPage : ContentPage
     private AndroidScreenController? _screenController;
     private PrintNotificationManager? _printNotificationManager;
     private bool _screenLockPromptShown;
+    private bool _screenAdminAlertShown;
 #endif
 
     public MainPage()
@@ -384,6 +385,12 @@ public partial class MainPage : ContentPage
         MainThread.BeginInvokeOnMainThread(() =>
         {
             _cameraActivityResumed = true;
+
+            bool adminEnabled = _screenController?.IsAdminEnabled() ?? false;
+            Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED: " + adminEnabled);
+            if (adminEnabled)
+                _screenAdminAlertShown = false;
+
             StartCameraMonitoring();
         });
     }
@@ -540,35 +547,77 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            if (_screenController == null || _screenLockPromptShown)
+            if (_screenController == null)
                 return;
 
-            // Device Admin is used on all supported Android versions.
-            if (_screenController.IsAdminEnabled())
-            {
-                Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED");
+            bool adminEnabled = _screenController.IsAdminEnabled();
+            Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED: " + adminEnabled);
+
+            if (adminEnabled || _screenLockPromptShown)
                 return;
-            }
 
             _screenLockPromptShown = true;
-
-            bool enableDeviceAdmin = await DisplayAlertAsync(
-                T("screen_management"),
-                T("screen_management_message"),
-                T("continue"),
-                T("later"));
-
-            if (enableDeviceAdmin)
-            {
-                _screenController.RequestAdminActivation();
-                Diagnostics.Log("REQUESTING DEVICE ADMIN");
-            }
+            await EnableScreenAutoLockAsync(showStatusWhenAlreadyEnabled: false);
         }
         catch (Exception ex)
         {
             Diagnostics.LogException(
                 "EnsureScreenLockAccessAsync",
                 ex);
+        }
+    }
+
+    private async Task EnableScreenAutoLockAsync(
+        bool showStatusWhenAlreadyEnabled = true)
+    {
+        try
+        {
+            if (_screenController == null)
+                InitializeScreenController();
+
+            if (_screenController == null)
+            {
+                await DisplayAlertAsync(
+                    "Screen Auto-Lock",
+                    "Android screen management is unavailable.",
+                    "OK");
+                return;
+            }
+
+            if (_screenController.IsAdminEnabled())
+            {
+                _screenAdminAlertShown = false;
+
+                if (showStatusWhenAlreadyEnabled)
+                {
+                    await DisplayAlertAsync(
+                        "Screen Auto-Lock",
+                        "Device Admin is already enabled. The monitor can lock the screen 15 minutes after printing finishes.",
+                        "OK");
+                }
+
+                return;
+            }
+
+            bool proceed = await DisplayAlertAsync(
+                "Enable Screen Auto-Lock (Device Admin)",
+                "Enable Snapmaker U1 Monitor as a Device Admin so Android allows it to lock the screen automatically 15 minutes after printing finishes. Android may require your PIN, password or other strong authentication after the screen is locked.",
+                "Continue",
+                "Cancel");
+
+            if (!proceed)
+                return;
+
+            _screenController.RequestAdminActivation();
+            Diagnostics.Log("REQUESTING DEVICE ADMIN FROM SETTINGS");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("EnableScreenAutoLockAsync", ex);
+            await DisplayAlertAsync(
+                "Screen Auto-Lock",
+                "Could not open the Android Device Admin screen. " + ex.Message,
+                "OK");
         }
     }
 
@@ -933,7 +982,7 @@ public partial class MainPage : ContentPage
 
         Android.Content.PM.PackageInfo packageInfo = packageManager.GetPackageInfo(
             context.PackageName!,
-            Android.Content.PM.PackageInfoFlags.None);
+            (Android.Content.PM.PackageInfoFlags)0);
 
         long versionCode = Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.P
             ? packageInfo.LongVersionCode
@@ -1041,7 +1090,7 @@ public partial class MainPage : ContentPage
                 context.PackageManager ?? throw new InvalidOperationException("Android PackageManager is unavailable.");
             Android.Content.PM.PackageInfo? archiveInfo = packageManager.GetPackageArchiveInfo(
                 temporaryApk,
-                Android.Content.PM.PackageInfoFlags.None);
+                (Android.Content.PM.PackageInfoFlags)0);
 
             if (archiveInfo == null)
                 throw new InvalidDataException("Android could not read the downloaded APK manifest.");
@@ -1176,15 +1225,24 @@ public partial class MainPage : ContentPage
         try
         {
             const string checkVersionOption = "Check version";
+            const string enableScreenAutoLockOption = "Enable Screen Auto-Lock (Device Admin)";
+            const string screenAutoLockEnabledOption = "Screen Auto-Lock: Enabled";
             const string changeIpOption = "Change printer IP";
             const string advancedPortOption = "Moonraker port (Advanced)";
             const string languageOption = "Language";
+
+            InitializeScreenController();
+            bool screenAdminEnabled = _screenController?.IsAdminEnabled() ?? false;
+            string screenAutoLockOption = screenAdminEnabled
+                ? screenAutoLockEnabledOption
+                : enableScreenAutoLockOption;
 
             string? action = await DisplayActionSheetAsync(
                 "SETTINGS",
                 "Close",
                 null,
                 checkVersionOption,
+                screenAutoLockOption,
                 changeIpOption,
                 advancedPortOption,
                 languageOption);
@@ -1192,6 +1250,11 @@ public partial class MainPage : ContentPage
             if (action == checkVersionOption)
             {
                 await CheckOfficialMonitorReleaseAsync();
+            }
+            else if (action == enableScreenAutoLockOption ||
+                     action == screenAutoLockEnabledOption)
+            {
+                await EnableScreenAutoLockAsync();
             }
             else if (action == changeIpOption)
             {
@@ -1906,19 +1969,19 @@ public partial class MainPage : ContentPage
                     _printWasActive = true;
                     keepScreenOn = true;
                 }
-                else if (state == "complete" ||
-                         state == "cancelled" ||
-                         state == "error" ||
-                         klipperError ||
-                         klipperShutdown)
+                else
                 {
+                    // Start a deterministic idle timer too. If the app is opened
+                    // after a print already ended, Moonraker may report "standby"
+                    // or "idle" instead of the terminal state; without this branch
+                    // the screen-lock timer would never be initialized.
                     _screenLockAtUtc =
                         DateTime.UtcNow.AddMinutes(15);
 
                     keepScreenOn = true;
 
                     Diagnostics.Log(
-                        "INITIAL TERMINAL STATE - TIMER STARTED");
+                        "INITIAL NON-PRINTING STATE - 15 MINUTE TIMER STARTED");
                 }
             }
             else if (printIsActive)
@@ -1980,27 +2043,61 @@ public partial class MainPage : ContentPage
 
             if (lockScreen)
             {
+                // Stop both the 1.5-second snapshots and the 10-second
+                // camera.start_monitor heartbeat as soon as the post-print
+                // idle timer expires. The activity pause handler also stops
+                // them when Android locks the display.
+                StopCameraMonitoring();
+                Diagnostics.Log(
+                    "CAMERA MONITORING STOPPED: POST-PRINT TIMER EXPIRED");
+
                 await MainThread.InvokeOnMainThreadAsync(
                     () => _screenController?.SetKeepScreenOn(false));
 
-                bool locked =
+                bool adminEnabled =
                     await MainThread.InvokeOnMainThreadAsync(
-                        () => _screenController?.LockScreen() ?? false);
+                        () => _screenController?.IsAdminEnabled() ?? false);
 
-                if (locked)
-                {
-                    _screenLockAtUtc = null;
-
-                    Diagnostics.Log(
-                        "SCREEN LOCKED AFTER 15 MINUTES");
-                }
-                else
+                if (!adminEnabled)
                 {
                     _screenLockAtUtc =
                         DateTime.UtcNow.AddMinutes(1);
 
                     Diagnostics.Log(
-                        "SCREEN LOCK FAILED - RETRY IN 1 MINUTE");
+                        "SCREEN LOCK BLOCKED: DEVICE ADMIN INACTIVE; ENABLE IT IN SETTINGS");
+
+                    if (!_screenAdminAlertShown)
+                    {
+                        _screenAdminAlertShown = true;
+                        await MainThread.InvokeOnMainThreadAsync(async () =>
+                            await DisplayAlertAsync(
+                                "Screen Auto-Lock Is Not Enabled",
+                                "The 15-minute post-print timer has expired, but Android Device Admin is not enabled. The screen can time out normally now, but automatic immediate locking requires Device Admin. Open Settings and select Enable Screen Auto-Lock (Device Admin).",
+                                "OK"));
+                    }
+                }
+                else
+                {
+                    bool locked =
+                        await MainThread.InvokeOnMainThreadAsync(
+                            () => _screenController?.LockScreen() ?? false);
+
+                    if (locked)
+                    {
+                        _screenLockAtUtc = null;
+                        _screenAdminAlertShown = false;
+
+                        Diagnostics.Log(
+                            "SCREEN LOCKED AFTER 15 MINUTES");
+                    }
+                    else
+                    {
+                        _screenLockAtUtc =
+                            DateTime.UtcNow.AddMinutes(1);
+
+                        Diagnostics.Log(
+                            "SCREEN LOCK FAILED - RETRY IN 1 MINUTE");
+                    }
                 }
             }
 
