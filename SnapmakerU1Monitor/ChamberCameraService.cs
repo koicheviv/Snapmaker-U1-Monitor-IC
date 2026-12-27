@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 
@@ -62,38 +63,99 @@ public sealed class ChamberCameraService
     }
 
     public async Task SendCameraHeartbeatAsync(
-        string moonrakerBaseUrl,
+        string printerIp,
         CancellationToken token = default)
     {
-        Uri endpoint = BuildMoonrakerEndpoint(
-            moonrakerBaseUrl,
-            "/printer/rpc");
+        if (string.IsNullOrWhiteSpace(printerIp))
+            throw new InvalidOperationException("Printer IP address is not configured.");
+
+        // Stock U1 starts its camera monitor over the printer's LAN WebSocket.
+        // The parameters are required by the stock camera.start_monitor method.
+        var websocketUri = new UriBuilder(
+            Uri.UriSchemeWs,
+            printerIp.Trim())
+        {
+            Path = "/websocket"
+        }.Uri;
+
+        using var timeoutCts =
+            CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(websocketUri, timeoutCts.Token);
 
         const string payload =
-            "{\"jsonrpc\":\"2.0\",\"method\":\"camera.start_monitor\",\"id\":101}";
+            "{\"jsonrpc\":\"2.0\",\"id\":101,\"method\":\"camera.start_monitor\",\"params\":{\"domain\":\"lan\",\"interval\":0}}";
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        byte[] message = Encoding.UTF8.GetBytes(payload);
+
+        await socket.SendAsync(
+            new ArraySegment<byte>(message),
+            WebSocketMessageType.Text,
+            true,
+            timeoutCts.Token);
+
+        byte[] buffer = new byte[8192];
+        using var responseBuffer = new MemoryStream();
+
+        while (true)
         {
-            Content = new StringContent(
-                payload,
-                Encoding.UTF8,
-                "application/json")
-        };
+            WebSocketReceiveResult result = await socket.ReceiveAsync(
+                new ArraySegment<byte>(buffer),
+                timeoutCts.Token);
 
-        using HttpResponseMessage response =
-            await _controlHttp.SendAsync(request, token);
+            if (result.MessageType == WebSocketMessageType.Close)
+                throw new HttpRequestException(
+                    "Printer closed the camera WebSocket before acknowledging the request.");
 
-        response.EnsureSuccessStatusCode();
+            responseBuffer.Write(buffer, 0, result.Count);
+
+            if (responseBuffer.Length > 512_000)
+                throw new InvalidDataException(
+                    "The camera WebSocket response is too large.");
+
+            if (!result.EndOfMessage)
+                continue;
+
+            using JsonDocument reply =
+                JsonDocument.Parse(responseBuffer.ToArray());
+
+            responseBuffer.SetLength(0);
+
+            JsonElement root = reply.RootElement;
+
+            if (!root.TryGetProperty("id", out JsonElement id) ||
+                id.ValueKind != JsonValueKind.Number ||
+                !id.TryGetInt32(out int responseId) ||
+                responseId != 101)
+            {
+                // Ignore unrelated notifications until the matching JSON-RPC reply arrives.
+                continue;
+            }
+
+            if (root.TryGetProperty("error", out _))
+                throw new HttpRequestException(
+                    "The printer rejected the camera.start_monitor request.");
+
+            return;
+        }
     }
 
     public async Task SetChamberLightAsync(
-        string moonrakerBaseUrl,
+        string printerIp,
         bool enabled,
         CancellationToken token = default)
     {
-        Uri endpoint = BuildMoonrakerEndpoint(
-            moonrakerBaseUrl,
-            "/printer/gcode/script");
+        if (string.IsNullOrWhiteSpace(printerIp))
+            throw new InvalidOperationException("Printer IP address is not configured.");
+
+        var endpoint = new UriBuilder(
+            Uri.UriSchemeHttp,
+            printerIp.Trim())
+        {
+            Path = "/printer/gcode/script"
+        }.Uri;
 
         string script = enabled
             ? "SET_LED LED=cavity_led WHITE=1"
@@ -113,28 +175,5 @@ public sealed class ChamberCameraService
             await _controlHttp.SendAsync(request, token);
 
         response.EnsureSuccessStatusCode();
-    }
-
-    private static Uri BuildMoonrakerEndpoint(
-        string moonrakerBaseUrl,
-        string path)
-    {
-        if (!Uri.TryCreate(
-                moonrakerBaseUrl,
-                UriKind.Absolute,
-                out Uri? baseUri) ||
-            (baseUri.Scheme != Uri.UriSchemeHttp &&
-             baseUri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new InvalidOperationException(
-                "Moonraker address is not configured.");
-        }
-
-        return new UriBuilder(baseUri)
-        {
-            Path = path,
-            Query = string.Empty,
-            Fragment = string.Empty
-        }.Uri;
     }
 }
