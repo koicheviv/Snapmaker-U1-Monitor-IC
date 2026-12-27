@@ -229,3 +229,11 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Fixed the two build errors caused by nonexistent `PackageInfoFlags.None` enum member, using zero-valued flags for the installed and archive package lookups.
 - Earlier build `52175964585` failed at compile due to those enum references; no APK or Release asset was produced by it. Intermediate run `52177563519` started on the MainPage change; run `52177585310` was cancelled as a newer workflow run superseded it. Latest workflow commit `7f4919e...` changed the unique test Release tag to `v1.1.2-rc.3`; run `52177686783` was pending/queued at handoff update. Do not claim a new APK until this run completes and the Release asset is verified.
 - Physical U1 validation remains required; no stable 1.1.2 Release was published.
+
+
+## 2026-12-28 — CI annotations cleanup and Actions runtime upgrade
+
+- Source change commit `854a40f3014e7f79609ec0b77dbf0715fbf04d03`: changed both installed and downloaded APK version reads to `PackageInfo.LongVersionCode` only. The app's minimum Android API is 21 and this project targets Android API where the modern property is available; removed deprecated `VersionCode` fallback calls that generated CA1422/CA1416 warnings. Declared the installed APK path nullable before validation to remove CS8600 and possible-null dereference annotations.
+- Workflow commit `d6355daa290673380f903259e2e0f7f15db5e86a`: updated GitHub Actions to Node 24 compatible major versions: checkout v5, setup-dotnet v5, setup-java v5, upload-artifact v6.
+- Build run `52177563519` built and signed the APK successfully. Its Release publishing step exited 1 solely because tag `v1.1.2-rc.2` already existed; publisher safely refused to alter it. The warnings in the user's annotation list (obsolete version properties, nullability, Node.js 20 deprecation, setup-java v4) were warnings, not the reason for that exit code.
+- The current unique test tag remains `v1.1.2-rc.3`; do not overwrite existing tags/releases. New workflow run ID must be confirmed from latest push commit after this history update.
