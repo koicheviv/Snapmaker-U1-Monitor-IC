@@ -21,6 +21,8 @@ Open the release page and expand **Assets** to find the available APK files.
 - Keeps the screen awake while a print is running.
 - Automatically locks the phone screen 15 minutes after printing finishes.
 - Uses Android Accessibility Service to lock the screen on supported Android versions.
+- Shows live chamber-camera snapshots from the stock Snapmaker U1 firmware while the CAMERA panel is open and the app is in the foreground.
+- Provides manual camera refresh and chamber-light control.
 
 ## Android permissions and why the app needs them
 
@@ -46,7 +48,7 @@ On Android 13 and later, Android requires the **POST_NOTIFICATIONS** runtime per
 
 Notifications are disabled on LG devices because the existing screen-wake behavior works there.
 
-The Accessibility Service and Device Administrator options are controlled by the user in Android Settings and can be disabled there. The app does **not** need access to contacts, SMS, the camera, or the microphone.
+The Accessibility Service and Device Administrator options are controlled by the user in Android Settings and can be disabled there. The chamber-camera panel reads images from the printer over the local network; it does not use the phone camera. The app does **not** request access to the phone camera, contacts, SMS, or the microphone.
 
 ## Device compatibility and testing
 
