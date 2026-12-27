@@ -33,7 +33,9 @@
                     VerticalScrollBarVisibility="Always"
                     HorizontalScrollBarVisibility="Never">
 
-            <Grid x:Name="ResponsiveGrid"
+            <VerticalStackLayout x:Name="MonitorContentStack" Spacing="12">
+
+                <Grid x:Name="ResponsiveGrid"
                   Padding="0,8,0,12"
                   RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
                   ColumnDefinitions="*"
@@ -141,7 +143,69 @@
                            FontAttributes="Bold"
                            HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
-            </Grid>
+
+                </Grid>
+
+                <!-- Collapsible stock-firmware chamber camera panel -->
+                <Border x:Name="CameraPanel"
+                        Padding="12"
+                        BackgroundColor="#151515"
+                        Stroke="#333333"
+                        StrokeThickness="1">
+                    <VerticalStackLayout Spacing="10">
+                        <Button x:Name="CameraToggleButton"
+                                Text="CAMERA ▶"
+                                FontSize="14"
+                                FontAttributes="Bold"
+                                BackgroundColor="Transparent"
+                                TextColor="White"
+                                HorizontalOptions="Fill"
+                                HorizontalTextAlignment="Start"
+                                Padding="4,8"
+                                Clicked="OnCameraToggleClicked" />
+
+                        <VerticalStackLayout x:Name="CameraContent"
+                                             IsVisible="False"
+                                             Spacing="8">
+                            <Grid x:Name="CameraImageFrame"
+                                  HeightRequest="190"
+                                  BackgroundColor="#050505"
+                                  SizeChanged="OnCameraImageFrameSizeChanged">
+                                <Image x:Name="ChamberCameraImage"
+                                       Aspect="AspectFit"
+                                       HorizontalOptions="Fill"
+                                       VerticalOptions="Fill" />
+                            </Grid>
+
+                            <Label x:Name="CameraStatusLabel"
+                                   Text="Camera offline / waiting"
+                                   TextColor="#999999"
+                                   FontSize="11"
+                                   IsVisible="True" />
+
+                            <Grid ColumnDefinitions="*,*"
+                                  ColumnSpacing="8">
+                                <Button x:Name="CameraRefreshButton"
+                                        Text="REFRESH"
+                                        FontSize="12"
+                                        BackgroundColor="#292929"
+                                        TextColor="White"
+                                        Padding="8,10"
+                                        Clicked="OnCameraRefreshClicked" />
+
+                                <Button x:Name="CameraLightButton"
+                                        Grid.Column="1"
+                                        Text="CHAMBER LIGHT: OFF"
+                                        FontSize="12"
+                                        BackgroundColor="#292929"
+                                        TextColor="White"
+                                        Padding="8,10"
+                                        Clicked="OnChamberLightClicked" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
         </ScrollView>
 
         <!-- Footer -->
