@@ -160,7 +160,6 @@
                                 BackgroundColor="Transparent"
                                 TextColor="White"
                                 HorizontalOptions="Fill"
-                                HorizontalTextAlignment="Start"
                                 Padding="4,8"
                                 Clicked="OnCameraToggleClicked" />
 
