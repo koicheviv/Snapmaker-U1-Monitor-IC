@@ -5,9 +5,9 @@
 ## Current versions and source
 - Stable latest: **1.1.0**, Android `versionCode=2`, source `717cdf6e51b1cbb535e15d6574099236e446b04e`. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
 - Last published test prerelease: **1.1.1-rc.1**, app version 1.1.1 / code 3. Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
-- Current source HEAD: `d6355daa290673380f903259e2e0f7f15db5e86a`; app version **1.1.2**, Android `versionCode=4`.
-- Last build run: `52177686783` from earlier source `7f4919ec...`; latest changes to remove API warnings and update Actions versions have just triggered a newer run. Verify its ID/status before further work.
-- Intended test Release tag: `v1.1.2-rc.3`. Do not overwrite any existing tag or Release; publisher must stop if tag already exists.
+- Current source HEAD: `9e7dc15b6a6dc01be2ca1b791e74abf3909c8d6d`; app version **1.1.2**, Android `versionCode=4`.
+- Latest build run: `52181003152` — https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52181003152 — queued at last check.
+- Intended test Release tag: `v1.1.2-rc.3`. Direct GitHub REST checks returned 404 for both the Release and tag; it is available for creation at last verification. Never overwrite an existing Release/tag.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
@@ -15,6 +15,7 @@
 - Keep the 1.1.0 signing identity: normalized SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Verify signature, package/version, SHA-256, merged permissions, `debuggable=false`, and no AccessibilityService.
 - Publish the verified APK directly from the same build job using `GH_TOKEN: ${{ github.token }}` and `gh release create`; compare Release asset name, size and digest. Actions Artifacts are internal traceability only, never the download location. Never use `--clobber`.
+- Publisher checks Release/tag existence using GitHub REST HTTP status codes. HTTP 200 means exists; HTTP 404 means absent; any other status fails closed. Do not use a native `gh api` command as a PowerShell truthy/falsy condition.
 - Never overwrite/delete any Release, tag, signed APK, source archive or stable asset. A source ZIP and SHA-256 are created for every source commit.
 
 ## Active guardrails
@@ -29,6 +30,6 @@
 - Stable 1.1.2 must not be published until real-U1 physical verification passes.
 
 ## Next tasks
-- Verify newest workflow run builds and publishes the signed APK to `v1.1.2-rc.3`; verify signature, permissions, package/version, digest and direct Release asset.
+- Verify run `52181003152` builds and publishes the signed APK to `v1.1.2-rc.3`; verify signature, permissions, package/version, digest and direct Release asset.
 - Install test APK over 1.1.1-rc.1; do not uninstall. Test screen retention while printing, 15-minute idle timer, Device Admin activation and auto-lock, camera stop/resume at deadline/unlock, camera flicker/layout, lamp, Settings > Check version and all prior U1 behavior.
 - After physical tests pass, publish stable `v1.1.2` as a new Release; preserve all previous Releases and assets.
