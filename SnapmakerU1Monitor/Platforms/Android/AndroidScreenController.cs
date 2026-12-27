@@ -4,7 +4,6 @@ using Android.App.Admin;
 using Android.Content;
 using Android.Net.Wifi;
 using Android.OS;
-using Android.Provider;
 using Android.Views;
 
 namespace SnapmakerU1Monitor;
@@ -12,9 +11,6 @@ namespace SnapmakerU1Monitor;
 public class AndroidScreenController
 {
     private const long ScreenWakeTimeoutMilliseconds = 7000;
-    private const string AccessibilityLockServiceClass =
-        "com.companyname.snapmakeru1monitor.ScreenLockAccessibilityService";
-
     private readonly Activity _activity;
     private readonly Context _appContext;
 
@@ -58,70 +54,6 @@ public class AndroidScreenController
         _adminComponent = new ComponentName(
             _appContext,
             Java.Lang.Class.FromType(typeof(ScreenAdminReceiver)));
-    }
-
-    // GLOBAL_ACTION_LOCK_SCREEN was added in Android 9 / API 28.
-    // Older devices such as the LG G2 continue to use Device Admin.
-    public bool UsesAccessibilityLock =>
-        (int)Build.VERSION.SdkInt >= 28;
-
-    public bool IsAccessibilityLockEnabled()
-    {
-        try
-        {
-            if (!UsesAccessibilityLock)
-                return false;
-
-            string? enabledServices = Settings.Secure.GetString(
-                _appContext.ContentResolver,
-                Settings.Secure.EnabledAccessibilityServices);
-
-            if (string.IsNullOrWhiteSpace(enabledServices))
-                return false;
-
-            string? packageName = _appContext.PackageName;
-            if (string.IsNullOrWhiteSpace(packageName))
-                return false;
-
-            var component = new ComponentName(
-                packageName,
-                AccessibilityLockServiceClass);
-
-            string expected = component.FlattenToString();
-
-            foreach (string entry in enabledServices.Split(':'))
-            {
-                if (string.Equals(
-                    entry,
-                    expected,
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.LogException("IsAccessibilityLockEnabled", ex);
-            return false;
-        }
-    }
-
-    public void RequestAccessibilityLockActivation()
-    {
-        try
-        {
-            _activity.StartActivity(
-                new Intent(Settings.ActionAccessibilitySettings));
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.LogException(
-                "RequestAccessibilityLockActivation",
-                ex);
-        }
     }
 
     public void StartMonitoring()
@@ -287,39 +219,22 @@ public class AndroidScreenController
     {
         try
         {
-            if (UsesAccessibilityLock)
-            {
-                if (!IsAccessibilityLockEnabled())
-                {
-                    Diagnostics.Log(
-                        "SCREEN LOCK FAILED: ACCESSIBILITY SERVICE NOT ENABLED");
-                    return false;
-                }
-
-                bool locked = ScreenLockAccessibilityService.TryLockScreen();
-                Diagnostics.Log(
-                    locked
-                        ? "SCREEN LOCK REQUESTED VIA ACCESSIBILITY GLOBAL ACTION"
-                        : "SCREEN LOCK FAILED: ACCESSIBILITY SERVICE NOT CONNECTED");
-
-                return locked;
-            }
-
-            // Compatibility path for Android 8.1 and older (including LG G2).
-            if (!IsAdminEnabled())
-            {
-                Diagnostics.Log("SCREEN LOCK FAILED: ADMIN NOT ENABLED");
-                return false;
-            }
-
             if (_devicePolicyManager == null)
             {
                 Diagnostics.Log("SCREEN LOCK FAILED: DEVICE POLICY MANAGER IS NULL");
                 return false;
             }
 
+            if (!IsAdminEnabled())
+            {
+                Diagnostics.Log("SCREEN LOCK FAILED: DEVICE ADMIN NOT ENABLED");
+                return false;
+            }
+
+            // ScreenAdminReceiver requests the force-lock policy.
+            // Android may require strong authentication after this call.
             _devicePolicyManager.LockNow();
-            Diagnostics.Log("SCREEN LOCKED VIA DEVICE ADMIN (LEGACY ANDROID)");
+            Diagnostics.Log("SCREEN LOCKED VIA DEVICE ADMIN");
             return true;
         }
         catch (Exception ex)

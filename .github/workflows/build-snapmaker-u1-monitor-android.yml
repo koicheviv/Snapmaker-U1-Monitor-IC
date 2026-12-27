@@ -98,7 +98,7 @@ jobs:
             throw "Expected exactly one *-Signed.apk in $publishDir, found $($signedApks.Count)."
           }
 
-          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.0.apk"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.1.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           Copy-Item $signedApks[0].FullName $apkPath -Force
 
@@ -116,6 +116,68 @@ jobs:
             throw "APK signature verification failed."
           }
           $signatureReport | Tee-Object -FilePath "APK-SIGNATURE.txt"
+          $signatureText = $signatureReport -join "`n"
+          $expectedSigningCertificate = "CF:82:37:A6:20:C1:BA:9B:14:C1:A4:9C:03:34:63:96:CF:E2:65:5A:F3:93:9D:EE:42:06:03:82:1D:B8:B9:B4"
+          if (!$signatureText.Contains($expectedSigningCertificate)) {
+            throw "Signing certificate changed. Refusing to produce an APK that cannot update the existing Monitor installation."
+          }
+
+          $aapt = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "aapt.exe" -File -Recurse |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (!$aapt) { throw "Android aapt was not found." }
+
+          $permissionReport = & $aapt.FullName dump permissions $apkPath 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $permissionReport | Write-Output
+            throw "Unable to inspect merged APK permissions."
+          }
+          $permissionReport | Out-File -FilePath "APK-PERMISSIONS.txt" -Encoding utf8
+          $permissionText = $permissionReport -join "`n"
+
+          $requiredPermissions = @(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.WAKE_LOCK",
+            "android.permission.POST_NOTIFICATIONS"
+          )
+          foreach ($permission in $requiredPermissions) {
+            if (!$permissionText.Contains($permission)) {
+              throw "Expected existing app permission is missing: $permission"
+            }
+          }
+
+          $forbiddenPermissions = @(
+            "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
+            "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO",
+            "READ_MEDIA_VISUAL_USER_SELECTED", "CAMERA",
+            "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION",
+            "ACCESS_BACKGROUND_LOCATION"
+          )
+          foreach ($permission in $forbiddenPermissions) {
+            if ($permissionText -match [regex]::Escape($permission)) {
+              throw "Unexpected sensitive permission in merged APK: $permission"
+            }
+          }
+
+          $manifestTree = & $aapt.FullName dump xmltree $apkPath AndroidManifest.xml 2>&1
+          $manifestText = $manifestTree -join "`n"
+          if ($manifestText -match "ScreenLockAccessibilityService|android.accessibilityservice.AccessibilityService|BIND_ACCESSIBILITY_SERVICE") {
+            throw "AccessibilityService declaration remains in merged APK."
+          }
+
+          $apkanalyzer = Get-ChildItem -Path $sdkRoot -Filter "apkanalyzer.bat" -File -Recurse |
+            Select-Object -First 1
+          if (!$apkanalyzer) {
+            throw "Android apkanalyzer was not found; debuggable state cannot be verified."
+          }
+          $debuggable = (& $apkanalyzer.FullName manifest debuggable $apkPath 2>&1 | Out-String).Trim().ToLowerInvariant()
+          if ($debuggable -ne "false") {
+            throw "Release APK must have android:debuggable=false; actual value: $debuggable"
+          }
+          "Merged APK permissions:" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $permissionReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK debuggable: $debuggable" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           "$apkHash  $apkName" | Out-File -FilePath "APK-SHA256SUMS.txt" -Encoding ascii
           "APK: $apkName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
@@ -125,11 +187,12 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Snapmaker-U1-Monitor-IC-Android-1.1.0-${{ github.sha }}
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.1-${{ github.sha }}
           path: |
-            Snapmaker-U1-Monitor-IC-Android-1.1.0.apk
+            Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
             APK-SIGNATURE.txt
             APK-SHA256SUMS.txt
+            APK-PERMISSIONS.txt
           if-no-files-found: error
           retention-days: 90
 

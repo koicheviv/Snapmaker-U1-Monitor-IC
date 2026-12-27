@@ -530,40 +530,12 @@ public partial class MainPage : ContentPage
             if (_screenController == null || _screenLockPromptShown)
                 return;
 
-            // Android 9 (API 28) and later use the system accessibility
-            // global lock action. Unlike DevicePolicyManager.LockNow(),
-            // it does not explicitly demand strong authentication after
-            // every lock request. The actual biometric behavior still
-            // needs to be verified on each OEM build.
-            if (_screenController.UsesAccessibilityLock)
+            // Device Admin is used on all supported Android versions.
+            if (_screenController.IsAdminEnabled())
             {
-                if (_screenController.IsAccessibilityLockEnabled())
-                {
-                    Diagnostics.Log("ACCESSIBILITY SCREEN LOCK SERVICE ENABLED");
-                    return;
-                }
-
-                _screenLockPromptShown = true;
-
-                bool enableAccessibilityLock = await DisplayAlertAsync(
-                    "Заключване на екрана",
-                    "За да може приложението да заключва екрана след 15 минути и да запази стандартното отключване с PIN, отпечатък или лице, Android изисква да включиш услугата за заключване на Snapmaker U1 Monitor IC в Accessibility settings. Услугата изпраща само системната команда за заключване и не заявява достъп до съдържанието на екрана. Да отворя ли настройките?",
-                    "Отвори настройки",
-                    "По-късно");
-
-                if (enableAccessibilityLock)
-                {
-                    _screenController.RequestAccessibilityLockActivation();
-                    Diagnostics.Log("REQUESTING ACCESSIBILITY SCREEN LOCK SERVICE");
-                }
-
+                Diagnostics.Log("DEVICE ADMIN SCREEN LOCK ENABLED");
                 return;
             }
-
-            // Android 8.1 and older keep the existing Device Admin path
-            // for compatibility with the LG G2.
-            if (_screenController.IsAdminEnabled())
-                return;
 
             _screenLockPromptShown = true;
 
