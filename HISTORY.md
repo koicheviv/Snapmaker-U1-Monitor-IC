@@ -1,0 +1,208 @@
+# HISTORY — Snapmaker U1 Monitor IC
+
+## Archived operational handoff (preserved verbatim on 2026-12-27)
+
+# HANDOFF — Snapmaker U1 Monitor IC
+
+> **Rule 1 — Before any work:** read this entire HANDOFF.md from the first line to the last line before inspecting or changing project files. Do not rely on snippets, keyword searches, previous chat summaries, or assumptions. After reading, verify the live GitHub repository, branch, commit, and Releases before making changes.
+
+## Project identity
+
+- Project: Snapmaker U1 Monitor IC
+- Repository: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC
+- Source repository: this repository (public).
+- Default branch: `master`
+- Working feature branch for the chamber-camera task: `feature/u1-camera-standard-android`
+- Baseline commit for this task: `35dd1ecdcaccf74672206dc32ff9d183e4f464d7`
+- Baseline project: .NET MAUI / C#, Android target `net10.0-android`.
+- Application ID: `com.companyname.snapmakeru1monitor`
+- Baseline display version: `1.0`
+- Baseline Android version code: `1`
+
+## Release and variant protection
+
+The existing public release `v1.0.0` is historical and must never be overwritten, deleted, or have assets replaced.
+
+It contains two separate Snapmaker Monitor APK assets:
+- Standard Android: `Snapmaker-U1-Monitor-IC-Android.apk` (32,344,509 bytes; SHA-256 `f04d94e41316b5a07a611144f65612a68198a514be22adbb2985f3dfef1473db`).
+- Legacy LG G2 / Android 5: `Snapmaker-U1-Monitor-IC-LG-G2-Android-5.apk` (32,344,509 bytes; SHA-256 `5debde41a2ed53aece925fc2cc5f51635dec4f161a678de858c857f157b9bbfb`).
+
+**Current task scope: modify only the Standard Android variant.** Do not modify, rebuild, replace, or remove the LG G2 APK or its legacy-specific behavior. Publish any future standard APK only as a new, separate Release with a new version/tag. Preserve rollback to v1.0.0.
+
+The repository also contains Spool Loader NFC files and Release assets. Do not modify Spool Loader source, APK assets, catalog assets, or its workflows as part of this project. In particular, do not change workflows that upload with `--clobber`.
+
+## Verified baseline architecture
+
+- `SnapmakerU1Monitor/SnapmakerU1Monitor.csproj` targets `net10.0-android` and currently declares runtime identifiers `android-arm;android-arm64`.
+- The app currently uses a 3-second Moonraker printer-status polling loop in `MainPage.xaml.cs`.
+- Printer status requests are handled by `PrinterService.cs` using the configured Moonraker base URL (default port 7125).
+- The main screen and current responsive portrait/landscape layout are in `MainPage.xaml` and `MainPage.xaml.cs`.
+- Existing print thumbnails use a separate HTTP client and must remain independent of chamber-camera polling.
+- Android screen wake/lock behavior is implemented in `Platforms/Android/AndroidScreenController.cs`; preserve it.
+- Android lifecycle is currently not exposed as app-level events by `MainActivity.cs`.
+- No root `HANDOFF.md` existed at the start of this task. This file establishes the project handoff.
+
+## Chamber camera task — approved scope
+
+Add a collapsible **CAMERA** panel to the Standard Android main monitor screen only.
+
+### Snapshot
+- Stock U1 snapshot URL: `http://<printer_ip>/server/files/camera/monitor.jpg?t=<System.currentTimeMillis()>`.
+- Poll every 1500 ms only while the camera panel is expanded, the main page is visible, and the Android activity is in the foreground.
+- Add a manual Refresh action.
+- Send no-cache request headers and a unique timestamp query value.
+- Perform network retrieval and image validation/decoding away from the UI thread.
+- If the request fails (including HTTP 404), retain the last valid image and show a small unobtrusive “Camera offline / waiting” status. Camera failures must not stop or delay the printer-status polling loop.
+
+### Camera keep-alive
+- The stock U1 camera monitor is activated over the printer LAN WebSocket at `ws://<printer_ip>/websocket`, not by posting the bare JSON-RPC message to `/printer/rpc`.
+- Send `camera.start_monitor` with JSON-RPC parameters `domain=lan` and `interval=0`, request ID 101, and wait for the matching acknowledgement.
+- Renew every 10 seconds while the camera panel is active. Each one-shot WebSocket connection has a 5-second timeout and is independent of the 3-second printer status polling.
+- The snapshot and WebSocket use the printer origin on its default HTTP port (80); the existing status polling remains on the configured Moonraker port (default 7125).
+
+### Chamber light
+- Add an explicit chamber-light toggle.
+- ON command: `SET_LED LED=cavity_led WHITE=1`.
+- OFF command: `SET_LED LED=cavity_led WHITE=0`.
+- Send commands as JSON to `http://<printer_ip>/printer/gcode/script` through the printer's LAN HTTP origin; validate the JSON response and report failures without crashing or stopping monitoring.
+
+### UI and persistence
+- CAMERA card contains a 16:9 image with fit-center behavior, Refresh action, and chamber-light toggle.
+- Persist expanded/collapsed state using MAUI Preferences (SharedPreferences on Android).
+- Stop snapshot and heartbeat loops immediately when collapsed, when the page disappears, or when the Android activity pauses. Resume them only when all active/visible conditions are true.
+- Do not add Android CAMERA permission: this feature displays the printer's network camera and does not use the phone camera.
+
+## Non-regression requirements
+
+- Do not change the existing printer status polling interval, request, parsing, error handling, screen wake/lock, notifications, or print-thumbnail logic except where a narrowly scoped integration is essential.
+- Camera and light network operations must use separate cancellation/error handling and must never block the printer-status polling task.
+- Keep the existing UI usable in portrait and landscape.
+- Keep all changes limited to the Standard Android project scope.
+- Do not publish a release or replace any stable APK until build and physical-printer verification have passed.
+
+## Versioning, build, verification, and handoff
+
+- Increment `ApplicationDisplayVersion` and `ApplicationVersion` cleanly for the next Standard Android release; never reuse version code 1.
+- Build the Standard Android APK for `android-arm64`; do not rebuild or distribute the legacy LG G2 APK as part of this task.
+- Run available build/unit checks and verify the signed APK identity/signature and SHA-256.
+- Verify on a real Snapmaker U1 stock-firmware printer: camera snapshot refresh, 10-second keep-alive, offline/404 behavior retaining last frame, manual refresh, panel persistence, foreground/background/collapse stop/start, and chamber light ON/OFF.
+- Verify the original 3-second printer status updates and existing screen-management behavior remain functional.
+- For every completed source commit, create a source archive tied to that exact commit SHA and record its link and SHA-256 here.
+- Record every commit SHA, version name/code, build result, APK filename, APK SHA-256, signing-certificate fingerprint, source archive link/SHA-256, and test outcome in this file.
+- Never overwrite an existing Release, APK, source archive, or stable artifact. Use a new version/tag and preserve rollback.
+
+## Current task status
+
+- Baseline checked against live GitHub on 2026-12-27; default branch `master` remains at baseline commit `35dd1ecdcaccf74672206dc32ff9d183e4f464d7`.
+- Working branch: `feature/u1-camera-standard-android`.
+- Added this HANDOFF before implementation and read it completely before further project changes.
+- Implemented an isolated camera/LED network service, stock U1 WebSocket keep-alive, snapshot polling, 16:9 collapsible UI, manual refresh, chamber-light toggle, persisted panel state, and Android foreground lifecycle handling.
+- Updated Standard Android version to `1.1.0` / version code `2`; build workflow targets `android-arm64` only.
+- Updated README feature and phone-camera-permission wording on the feature branch. The download link still points to the existing v1.0.0 release until a new release is verified.
+- Added a Windows GitHub Actions .NET MAUI Android build-check workflow. This project is .NET MAUI, so the build check uses `dotnet build`, not Gradle. No unit-test project exists in the repository.
+- Current feature branch code is not merged to `master`. Standard Android 1.1.0 was built as a signed ARM64 APK and published as Release `v1.1.0` on 2026-12-27. Physical U1 camera/LED verification remains pending.
+- The existing `v1.0.0` Release and both original Monitor APK assets remain unchanged. The LG G2 APK has not been rebuilt or modified.
+- Fixed the >24-hour print-time display in `MainPage.xaml.cs`: elapsed and remaining durations now format using `(int)TimeSpan.TotalHours`, `Minutes`, and `Seconds`, so hours do not wrap at 24.
+- ETA now captures the local current time once, adds the estimated remaining seconds, and displays `HH:mm` for today or `dd.MM HH:mm` when the estimated finish is on a later calendar day.
+- Duration/ETA fix source commit: `83a1b4d74fbdf49b73cc3a5e5fc76752a819134d`.
+- GitHub Actions run #9 (ID `52119047769`) completed successfully on 2026-12-27. The Android ARM64 build step succeeded with 0 warnings and 0 errors. The workflow at that time uploaded only the source archive, not an APK.
+- Source archive artifact ID: `17980685533`; artifact name: `Snapmaker-U1-Monitor-IC-source-83a1b4d74fbdf49b73cc3a5e5fc76752a819134d`; download page: `https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52119047769/artifacts/17980685533`; artifact SHA-256: `ebfd81b2a4a41c8cc7fb68818d8ae07bdcbfc6a8bb3eddb718ea16f71bf13b39`; expiry: 2027-03-27.
+- The successful build log confirms compilation but does not confirm a distributable signed APK was collected or uploaded.
+- Next packaging task: update the Standard Android workflow to publish an ARM64 APK signed with the original application's existing keystore. Use GitHub Actions secrets named `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The base64 secret contains the original keystore bytes. Never put the keystore or passwords in source control or chat.
+- Published version is `1.1.0` / Android version code `2` in Release `v1.1.0`. The next remediation build increments to `1.1.1` / version code `3`; do not overwrite or replace the published `v1.1.0` asset. Keep the existing package ID and signing certificate so an installed 1.1.0 can be updated in place.
+
+
+## GitHub Release publishing procedure — REQUIRED, reusable
+
+**The supported publishing method is GitHub Actions + GitHub CLI (`gh`) using the workflow's built-in token.** Do not stop at uploading an Actions artifact. An Actions artifact is only an intermediate build output; the final APK must be attached to a GitHub Release.
+
+### Proven mechanism
+
+The existing Spool Loader publishing workflow in this repository demonstrates the working mechanism:
+- Workflow permission: `permissions: contents: write`.
+- Authentication: set `GH_TOKEN: ${{ github.token }}` in the publishing step. No personal token needs to be exposed in source or chat.
+- Publish with GitHub CLI: `gh release create` for a new version/tag, or `gh release upload` when adding an asset to an already-created release.
+- Verify with `gh release view` and the GitHub Releases API.
+
+The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` contains an example of `gh release upload`, but **must not be copied as-is**: it used `--clobber` against the existing `v1.0.0` tag and downloaded the APK from the separate `koicheviv/test` repository. Those actions are not acceptable for the Monitor release. Never use `--clobber` for stable assets.
+
+### Required procedure for a new Standard Android release
+
+1. Build and verify the signed ARM64 APK. Keep the APK as a workflow artifact for traceability, but do not treat that artifact as the public download.
+2. Enforce the physical Snapmaker U1 verification requirements in this HANDOFF before publication. Publication must not run merely because a build succeeded.
+3. In the publishing job, set:
+   ```yaml
+   permissions:
+     contents: write
+   ```
+   and expose the built-in token only to the release step:
+   ```yaml
+   env:
+     GH_TOKEN: ${{ github.token }}
+   ```
+4. Check that the intended new tag does not already exist. For this task the intended tag is `v1.1.0`; do not touch `v1.0.0`.
+5. Create a separate release and attach the verified APK directly:
+   ```bash
+   gh release create v1.1.0 Snapmaker-U1-Monitor-IC-Android-1.1.0.apk \
+     --repo koicheviv/Snapmaker-U1-Monitor-IC \
+     --title "Snapmaker U1 Monitor IC v1.1.0 – Standard Android" \
+     --notes "Standard Android 1.1.0. Built from commit 717cdf6e51b1cbb535e15d6574099236e446b04e. Physical printer verification: record the actual result here."
+   ```
+   The APK path must point to the exact verified APK downloaded/copied from the successful build output. Never substitute a different build or an unverified artifact.
+6. If the release object has already been created but the asset still needs attaching, use:
+   ```bash
+   gh release upload v1.1.0 Snapmaker-U1-Monitor-IC-Android-1.1.0.apk \
+     --repo koicheviv/Snapmaker-U1-Monitor-IC
+   ```
+   Do not add `--clobber`. If the asset name already exists, stop and investigate rather than replacing it.
+7. Verify the published release and asset:
+   ```bash
+   gh release view v1.1.0 --repo koicheviv/Snapmaker-U1-Monitor-IC \
+     --json url,tagName,assets \
+     --jq '.url, .tagName, (.assets[] | [.name, .size, .digest, .url] | @tsv)'
+   ```
+   Compare the asset name, byte size and SHA-256 digest with the locally verified APK. Also confirm the release URL and direct browser download URL from the API. Record the final values below.
+8. Keep the previous releases and assets intact. Each app version gets a new tag/release; never replace the stable `v1.0.0` assets.
+
+### Current Standard Android release state
+
+- Published Release `v1.1.0`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0
+- APK asset: `Snapmaker-U1-Monitor-IC-Android-1.1.0.apk`; 21,922,631 bytes; SHA-256 `9bd27fcbe9a93be0ca6df721932dc075bbdc8eb3ca461c234fefa887af64e088`.
+- Build run #13, ID `52128297179`, succeeded from source commit `717cdf6e51b1cbb535e15d6574099236e446b04e`.
+- Publish run #14, ID `52132384639`, completed successfully and created the separate `v1.1.0` release. `v1.0.0` remains unchanged.
+- The physical U1 camera/LED test has not yet been confirmed by the user.
+
+### Confirmed repository state when this procedure was added
+
+- Feature branch `feature/u1-camera-standard-android` head: `717cdf6e51b1cbb535e15d6574099236e446b04e`.
+- Existing Monitor Release `v1.0.0` is present and must remain unchanged.
+- Spool Loader Releases in this same repository demonstrate that Release assets are uploaded successfully through GitHub Actions/GitHub CLI. Their tags are separate from the Monitor version tags.
+
+
+## 2026-12-27 — Play Protect / screen-lock remediation (next build 1.1.1)
+
+- Next version: `1.1.1` / Android version code `3`. The published `v1.1.0` release and asset must not be overwritten.
+- Remove both source copies of `ScreenLockAccessibilityService`, its AccessibilityService manifest entry, and its accessibility XML/string resource. The merged APK must contain no AccessibilityService declaration.
+- Use the existing `ScreenAdminReceiver` and `device_admin.xml` (`force-lock`) for all supported Android versions. Check active Device Admin before prompting; call `DevicePolicyManager.LockNow()` only when the user has enabled it.
+- Android `DevicePolicyManager.LockNow()` requires strong authentication after locking (PIN, pattern or password); biometric unlock may require the credential first. Explain this before requesting Device Admin. Official API reference: https://developer.android.com/reference/android/app/admin/DevicePolicyManager#lockNow().
+- Preserve the already implemented elapsed/remaining duration formatting using `(int)TimeSpan.TotalHours` and the date-aware ETA display. Do not regress it or create a separate time-formatting build.
+- Explicit manifest permissions remain `INTERNET`, `ACCESS_NETWORK_STATE` and `WAKE_LOCK`. `WAKE_LOCK` is required by the existing CPU/screen/Wi-Fi wake-lock code; do not remove it without redesigning those behaviors. Print notifications also add `POST_NOTIFICATIONS` through `PrintNotificationManager.cs`. This build must contain no storage, media, camera or location permissions. `ACCESS_WIFI_STATE` is removed from the explicit manifest because this app does not read Wi-Fi state; the `WifiLock` itself is covered by `WAKE_LOCK`. Official reference: https://developer.android.com/reference/android/net/wifi/WifiManager.WifiLock.
+- Build in `Release` mode with `AndroidDebuggable=false`, inspect the merged APK permissions, confirm AccessibilityService is absent, and verify signature plus certificate identity before distributing.
+- Signing identity caveat: the published 1.1.0 APK is signed with certificate subject `CN=Android Debug`, SHA-256 `CF:82:37:A6:20:C1:BA:9B:14:C1:A4:9C:03:34:63:96:CF:E2:65:5A:F3:93:9D:EE:42:06:03:82:1D:B8:B9:B4`. This was the user-supplied, persistent keystore stored in Actions secrets (not a runner-generated temporary key), but it is not a production-labelled release certificate. For 1.1.1, preserve this exact signer so Android can update 1.1.0 in place. Switching to a genuinely new release certificate would prevent an in-place update and require an uninstall/reinstall; do not change signer without a deliberate migration plan.
+- Build workflow must upload APK, signing report, SHA-256 report, merged permission report, and source archive as Actions artifacts. Release `v1.1.1` must be created only after the APK passes the above automated checks and the physical printer verification gate is addressed.
+
+
+## 2026-12-27 — 1.1.1 test prerelease publication
+
+- App version 1.1.1; Android versionCode 3.
+- APK source commit: d61a2f4f39f546e65a0e02be7e468b12d2f7e2ed.
+- Build run #15 / 52136927433 completed successfully; signed ARM64 APK and automated validation passed.
+- Publisher run 52171728188 completed successfully; it downloaded the verified build artifact, checked checksum/signing/permissions, created and verified the GitHub prerelease.
+- Test prerelease: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.1-rc.1
+- APK asset Snapmaker-U1-Monitor-IC-Android-1.1.1.apk; 21,844,706 bytes; SHA-256 c469ba931dc5caf6d9a799479a0e931d9285477f63c6f695471c3bf363483fb9.
+- Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.1-rc.1/Snapmaker-U1-Monitor-IC-Android-1.1.1.apk
+- Signing certificate SHA-256: cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4; matches 1.1.0.
+- Source archive for source commit: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52136927433/artifacts/17987861821; ZIP SHA-256 3ec59c450af4828fbba191525b2e49d6b9cfeff01b5e6fbc000bad36fc14f710.
+- Physical U1 test remains pending; this is a prerelease, not stable v1.1.1.
+- Workflow correction still needed: future releases should attach the verified APK directly from build output using gh release create/upload, without downloading an Actions Artifact as publishing input. Artifacts are internal traceability only.
+- Workflow-only commits: added temporary artifact-based publisher e0d3d9dee2a4eea913fb936c07e1056087f9104b; removed it in 51687fc9008c0ebf07a8f854e4b510c3b5af3bd3. No app code or existing release asset changed.
