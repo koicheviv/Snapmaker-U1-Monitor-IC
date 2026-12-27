@@ -2040,7 +2040,7 @@ public partial class MainPage : ContentPage
                     // screen timeout during one-minute retries. Do not reacquire
                     // KeepScreenOn while Device Admin is unavailable or LockNow fails.
                     keepScreenOn = ScreenLockSchedule.ShouldKeepScreenOn(
-                        printIsActive: false,
+                        false,
                         _screenLockAtUtc,
                         screenNowUtc,
                         _keepScreenOnReleased,
@@ -2095,7 +2095,7 @@ public partial class MainPage : ContentPage
                         ScreenLockSchedule.GetRetryDeadlineUtc(DateTime.UtcNow);
 
                     Diagnostics.Log(
-                        "SCREEN LOCK BLOCKED: DEVICE ADMIN INACTIVE; ENABLE IT IN SETTINGS");
+                        "SCREEN LOCK NOT REQUESTED: DEVICE ADMIN INACTIVE; NORMAL ANDROID SCREEN TIMEOUT");
 
                     if (!_screenAdminAlertShown)
                     {
@@ -2103,7 +2103,7 @@ public partial class MainPage : ContentPage
                         await MainThread.InvokeOnMainThreadAsync(async () =>
                             await DisplayAlertAsync(
                                 "Device Admin Auto-Lock Is Not Enabled",
-                                "The 15-minute post-print timer has expired, but Android Device Admin is not enabled. The screen can time out normally now, but automatic immediate locking requires Device Admin. Open Settings and select Enable Device Admin Auto-Lock (Device Admin).",
+                                "The 15-minute post-print timer has expired, but Android Device Admin is not enabled. The screen can time out normally now, but automatic immediate locking requires Device Admin. Enable Device Admin Auto-Lock from Settings to request an immediate lock.",
                                 "OK"));
                     }
                 }
