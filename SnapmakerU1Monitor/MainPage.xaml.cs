@@ -1999,19 +1999,22 @@ public partial class MainPage : ContentPage
                 }
                 else
                 {
-                    // Start a deterministic idle timer too. If the app is opened
-                    // after a print already ended, Moonraker may report "standby"
-                    // or "idle" instead of the terminal state; without this branch
-                    // the screen-lock timer would never be initialized.
-                    _screenLockRetryPending = false;
-                    SetKeepScreenOnReleased(false);
+                    // Start a deterministic idle timer only if this idle session
+                    // has not already released KeepScreenOn. The persisted latch
+                    // survives app restarts and must not be reset by reopening.
+                    _screenLockRetryPending = _keepScreenOnReleased;
+                    DateTime initialIdleUtc = DateTime.UtcNow;
                     _screenLockAtUtc =
-                        ScreenLockSchedule.GetPostPrintDeadlineUtc(DateTime.UtcNow);
+                        ScreenLockSchedule.GetInitialIdleDeadlineUtc(
+                            initialIdleUtc,
+                            _keepScreenOnReleased);
 
-                    keepScreenOn = true;
+                    keepScreenOn = !_keepScreenOnReleased;
 
                     Diagnostics.Log(
-                        "INITIAL NON-PRINTING STATE - 15 MINUTE TIMER STARTED");
+                        _keepScreenOnReleased
+                            ? "INITIAL IDLE STATE - PERSISTED KEEP_SCREEN_ON RELEASE RETAINED"
+                            : "INITIAL NON-PRINTING STATE - 15 MINUTE TIMER STARTED");
                 }
             }
             else if (printIsActive)

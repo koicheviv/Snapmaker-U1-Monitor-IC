@@ -11,6 +11,13 @@ public static class ScreenLockSchedule
     public static DateTime GetRetryDeadlineUtc(DateTime nowUtc) =>
         nowUtc.AddMinutes(RetryDelayMinutes);
 
+    public static DateTime GetInitialIdleDeadlineUtc(
+        DateTime nowUtc,
+        bool keepScreenOnAlreadyReleased) =>
+        keepScreenOnAlreadyReleased
+            ? nowUtc
+            : GetPostPrintDeadlineUtc(nowUtc);
+
     public static bool IsLockDue(DateTime? deadlineUtc, DateTime nowUtc) =>
         deadlineUtc.HasValue && nowUtc >= deadlineUtc.Value;
 

@@ -16,6 +16,20 @@ public sealed class ScreenLockScheduleTests
     }
 
     [Fact]
+    public void InitialIdleStateStartsFifteenMinuteTimerWhenNotPreviouslyReleased()
+    {
+        Assert.Equal(StartUtc.AddMinutes(15),
+            ScreenLockSchedule.GetInitialIdleDeadlineUtc(StartUtc, false));
+    }
+
+    [Fact]
+    public void InitialIdleStateDoesNotRestartTimerWhenLatchWasPersisted()
+    {
+        Assert.Equal(StartUtc,
+            ScreenLockSchedule.GetInitialIdleDeadlineUtc(StartUtc, true));
+    }
+
+    [Fact]
     public void ScreenRemainsOnDuringTheInitialFifteenMinutePeriod()
     {
         DateTime deadline = ScreenLockSchedule.GetPostPrintDeadlineUtc(StartUtc);
