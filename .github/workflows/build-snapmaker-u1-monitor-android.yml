@@ -21,15 +21,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -237,7 +237,7 @@ jobs:
           "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Upload signed APK for build traceability only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Snapmaker-U1-Monitor-IC-Android-1.1.2-${{ github.sha }}
           path: |
@@ -265,7 +265,7 @@ jobs:
 
       - name: Upload source archive
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Snapmaker-U1-Monitor-IC-source-${{ github.sha }}
           path: |
