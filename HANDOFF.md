@@ -13,7 +13,7 @@
 - APK traceability artifact ID: `18005314408` (internal only; the user download is the Release asset above).
 - Run `52184552040` also built and signed successfully but its Publisher step refused to reuse `v1.1.2-rc.4`, which was already published by run 26. This is intentional duplicate-release protection; it did not alter the Release or APK. Its source archive artifact ID is `18005772167`.
 - App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master`; the default-branch README links RC5 as current TEST and RC4 as previous TEST. The feature-branch README is synchronized.
-- Current source candidate: **1.1.4 / Android versionCode 8**, source commit `6b77b3efba5332671013599b9d107b98cc832334`; Actions run `52191061925` is queued behind the older run. Intended stable tag: `v1.1.4`; never reuse versionCode 7 or overwrite any existing tag/asset.
+- Current Standard Android test candidate: **1.1.4 / Android versionCode 8**, latest wake-fix source commit `7c5a2d1f58e961599e37f64b532fb2b5c56ee9df`; intended test tag `v1.1.4-rc.1`. Do not publish stable `v1.1.4` until physical U1/phone verification passes. Older run `52191180411` uses the previous workflow snapshot; verify its outcome and never overwrite any tag/asset.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.
@@ -39,7 +39,7 @@
 - Older installed builds do not contain the new **Check test version (RC)** action. Install RC4 manually over the current app without uninstalling (versionCode 5, same package ID and signing certificate).
 - RC5 is now published. In Settings on RC4 choose **Check test version (RC)**. Confirm it finds `v1.1.2-rc.5`, reports available version `1.1.2 (6)`, validates APK size/SHA/package/version and opens the official GitHub download. The regular **Check version** must continue to ignore prereleases.
 - Download/install RC5 using Android's normal update installer. Confirm the update is in-place, the app opens normally, and printer settings remain present.
-- The 15-minute screen timer starts when the app observes the transition out of `printing`/`paused`; if opened after the print has already ended, it starts at the first successful non-printing status poll. Polling is every 3 seconds. On expiry the app clears KeepScreenOn and calls Device Admin `LockNow()` if active; otherwise it falls back to the device's ordinary screen timeout and logs/shows the missing-admin condition.
+- At a new transition from non-printing to `printing`/`paused`, `AndroidScreenController` requests a 3-second `ScreenBright | AcquireCausesWakeup` lock and sets `MainActivity` ShowWhenLocked/TurnScreenOn; the caller then explicitly enables KeepScreenOn for the print. At 15 minutes after print end or first observed idle, it clears KeepScreenOn and persists the release until the next print. Device Admin is optional.
 - Then test screen retention while printing, 15-minute idle timer with Device Admin both disabled and enabled, enabling Device Admin after timeout, camera stop/resume at deadline/unlock, camera layout/flicker, chamber light, stable-only version check and all prior U1 behavior.
 - Stable `v1.1.2` must not be published until required real-U1 physical verification passes. Preserve every previous Release and asset.
 

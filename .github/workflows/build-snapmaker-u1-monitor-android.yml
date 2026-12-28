@@ -202,13 +202,25 @@ jobs:
           "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $signatureReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      - name: Publish verified 1.1.4 stable APK directly to GitHub Releases
+      - name: Upload signed APK for build traceability only
+        uses: actions/upload-artifact@v6
+        with:
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.4-${{ github.sha }}
+          path: |
+            Snapmaker-U1-Monitor-IC-Android-1.1.4.apk
+            APK-SIGNATURE.txt
+            APK-SHA256SUMS.txt
+            APK-PERMISSIONS.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish verified 1.1.4 test APK directly to GitHub Releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
-          $releaseTag = "v1.1.4"
+          $releaseTag = "v1.1.4-rc.1"
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.4.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
@@ -242,22 +254,22 @@ jobs:
           }
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           $releaseNotes = @(
-            "Snapmaker U1 Monitor IC 1.1.4 — Standard Android (ARM64) — STABLE RELEASE"
+            "Snapmaker U1 Monitor IC 1.1.4-rc.1 — Standard Android (ARM64) — TEST PRERELEASE"
             ""
             "Built from source commit: $env:GITHUB_SHA"
             "Android versionCode: 8"
             ""
-            "This stable build includes the camera-first layout and the corrected 15-minute KeepScreenOn session latch. Device Admin activation is user-initiated from Settings using Enable Device Admin Auto-Lock., single-row Refresh / Chamber Light / Show-Hide controls, and A/B image double-buffering that rejects incomplete JPEG frames."
+            "This test build restores screen wake-up on a new printing/paused transition using a 3-second screen-bright wake lock and MainActivity ShowWhenLocked/TurnScreenOn, then enables KeepScreenOn for the print. It also includes the 15-minute KeepScreenOn session latch and opt-in Device Admin Auto-Lock, camera-first layout, single-row Refresh / Chamber Light / Show-Hide controls, and A/B image double-buffering that rejects incomplete JPEG frames."
             "Settings > Check version continues to search stable Monitor APK releases only. The separate, explicitly manual Check test version (RC) action searches Monitor prereleases. The manual RC update channel remains available separately for future test builds."
             "The existing camera.start_monitor WebSocket heartbeat, chamber-light G-code, Device Admin screen lock with the 15-minute idle timer, and >24-hour duration formatting are preserved."
             "The updater validates the official GitHub APK size, SHA-256, package identity and version before offering the download."
             ""
-            "Automated regression tests and signed-APK checks passed. Real-device verification on a physical Snapmaker U1 remains outstanding; camera, chamber-light and screen-lock behavior should be confirmed on the actual printer and Android phone."
+            "TEST PRERELEASE only. Automated regression tests and signed-APK checks must pass. Real-device verification on a physical Snapmaker U1 and Android phone is still required before any stable Release."
           ) -join [Environment]::NewLine
           $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
-          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.4 — Standard Android" --notes-file release-notes.md
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.4-rc.1 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
           $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
-          if ($release.prerelease) { throw "GitHub stable Release was unexpectedly marked as a prerelease." }
+          if (!$release.prerelease) { throw "GitHub test Release is not marked as a prerelease." }
           $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
           if (!$asset) { throw "APK was not attached to the GitHub Release." }
           if ($asset.size -ne (Get-Item $apkPath).Length) { throw "Published APK size does not match the build output." }
@@ -265,18 +277,6 @@ jobs:
           "Release URL: $($release.html_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "APK download URL: $($asset.browser_download_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-
-      - name: Upload signed APK for build traceability only
-        uses: actions/upload-artifact@v6
-        with:
-          name: Snapmaker-U1-Monitor-IC-Android-1.1.4-${{ github.sha }}
-          path: |
-            Snapmaker-U1-Monitor-IC-Android-1.1.4.apk
-            APK-SIGNATURE.txt
-            APK-SHA256SUMS.txt
-            APK-PERMISSIONS.txt
-          if-no-files-found: error
-          retention-days: 90
 
       - name: Create commit-pinned source archive and checksum
         if: always()

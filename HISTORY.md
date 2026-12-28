@@ -322,3 +322,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - `AndroidScreenController.WakeScreen()` now marshals to Android's UI thread, acquires the existing `ScreenBright | AcquireCausesWakeup` wake lock with a 3000 ms auto-release timeout, and applies `SetShowWhenLocked(true)` + `SetTurnScreenOn(true)` to the app's `MainActivity` instance. It no longer owns `KeepScreenOn`.
 - The caller explicitly invokes `SetKeepScreenOn(true)` immediately after the wake request, retaining the display for the duration of the print. The 15-minute idle release/latch remains responsible for turning this flag off; a subsequent print is the only reset.
 - Added six xUnit regression tests for idle/complete/standby/paused print-start transitions, duplicate wake suppression, and idle non-transition. CI remains configured with warning-as-error build/test/publish checks.
+
+
+## 2026-12-28 — Release workflow guarded for physical screen-wake verification
+- The 1.1.4 build is now configured as test prerelease `v1.1.4-rc.1`, not stable, because screen wake on real hardware has not yet been verified. The APK remains app version 1.1.4 / Android versionCode 8.
+- The signed APK traceability artifact is uploaded before the Release publisher, so a GitHub Release permission failure does not discard the build output. The public user download remains the Release asset, not the Actions artifact.
+- CI run `52191180411` was started from the earlier workflow snapshot which attempted a stable Release; it must be checked for final outcome. The current workflow on branch HEAD uses the separate RC tag and requires `prerelease=true` when verifying publication.
+- Source wake-up fix: `7c5a2d1f58e961599e37f64b532fb2b5c56ee9df`; test publication workflow change follows in the next commit.
