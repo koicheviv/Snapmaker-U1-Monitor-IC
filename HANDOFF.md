@@ -13,7 +13,7 @@
 - APK traceability artifact ID: `18005314408` (internal only; the user download is the Release asset above).
 - Run `52184552040` also built and signed successfully but its Publisher step refused to reuse `v1.1.2-rc.4`, which was already published by run 26. This is intentional duplicate-release protection; it did not alter the Release or APK. Its source archive artifact ID is `18005772167`.
 - App code remains on `feature/u1-camera-standard-android`; it has not been merged into `master`. Only README documentation was updated on `master`; the default-branch README links RC5 as current TEST and RC4 as previous TEST. The feature-branch README is synchronized.
-- Current Standard Android test candidate: **1.1.4 / Android versionCode 8**, latest wake-fix source commit `7c5a2d1f58e961599e37f64b532fb2b5c56ee9df`; intended test tag `v1.1.4-rc.1`. Do not publish stable `v1.1.4` until physical U1/phone verification passes. Older run `52191180411` uses the previous workflow snapshot; verify its outcome and never overwrite any tag/asset.
+- Current Standard Android test candidate: **1.1.4 / Android versionCode 8**, latest wake-fix source commit `7c5a2d1f58e961599e37f64b532fb2b5c56ee9df`; intended test tag `v1.1.4-rc.1`. Do not publish stable `v1.1.4` until physical U1/phone verification passes. Older run `52191180411` uses the previous workflow snapshot; verify its outcome and never overwrite any tag/asset. The latest screen-wake CI uses an isolated concurrency group so it is not blocked by that stale run.
 
 ## Build, signing and release procedure
 - .NET MAUI/C#, `net10.0-android`; Release ARM64 only, `dotnet publish`, `RuntimeIdentifier=android-arm64`, APK format.

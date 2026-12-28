@@ -329,3 +329,8 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - The signed APK traceability artifact is uploaded before the Release publisher, so a GitHub Release permission failure does not discard the build output. The public user download remains the Release asset, not the Actions artifact.
 - CI run `52191180411` was started from the earlier workflow snapshot which attempted a stable Release; it must be checked for final outcome. The current workflow on branch HEAD uses the separate RC tag and requires `prerelease=true` when verifying publication.
 - Source wake-up fix: `7c5a2d1f58e961599e37f64b532fb2b5c56ee9df`; test publication workflow change follows in the next commit.
+
+
+## 2026-12-28 — Isolate screen-wake CI from the older queued Android build
+- The screen-wake workflow concurrency group now has a `screen-wake` suffix. This lets the current 1.1.4-rc.1 candidate build run independently while the older run `52191180411` completes its previous workflow snapshot.
+- The build outputs, app version, package ID and signing identity are unchanged by this workflow-only adjustment. No old Release/tag/asset is touched.
