@@ -48,7 +48,19 @@ public sealed class PrinterMonitorForegroundService : Service
     {
         try
         {
-            StartForeground(NotificationId, BuildNotification());
+            Notification notification = BuildNotification();
+            if (OperatingSystem.IsAndroidVersionAtLeast(29))
+            {
+                StartForeground(
+                    NotificationId,
+                    notification,
+                    ForegroundService.TypeConnectedDevice);
+            }
+            else
+            {
+                StartForeground(NotificationId, notification);
+            }
+
             StartMonitorLoop();
             Diagnostics.Log("FOREGROUND MONITOR SERVICE STARTED; START_STICKY");
         }
@@ -104,6 +116,24 @@ public sealed class PrinterMonitorForegroundService : Service
             .SetCategory(Notification.CategoryService)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true);
+
+        Intent? launchIntent = PackageManager?.GetLaunchIntentForPackage(
+            PackageName ?? string.Empty);
+        if (launchIntent != null)
+        {
+            launchIntent.SetFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+            PendingIntentFlags pendingFlags = PendingIntentFlags.UpdateCurrent;
+            if (OperatingSystem.IsAndroidVersionAtLeast(23))
+                pendingFlags |= PendingIntentFlags.Immutable;
+
+            PendingIntent? pendingIntent = PendingIntent.GetActivity(
+                this,
+                NotificationId,
+                launchIntent,
+                pendingFlags);
+            if (pendingIntent != null)
+                builder.SetContentIntent(pendingIntent);
+        }
 
         return builder.Build();
     }
