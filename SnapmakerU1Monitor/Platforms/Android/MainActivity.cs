@@ -29,10 +29,11 @@ namespace SnapmakerU1Monitor
         protected override void OnNewIntent(Intent? intent)
         {
             base.OnNewIntent(intent);
-            if (intent != null)
-                SetIntent(intent);
+            bool wakeRequested =
+                intent?.GetBooleanExtra(WakeForPrintExtra, false) == true;
+            intent?.RemoveExtra(WakeForPrintExtra);
 
-            ApplyPrintScreenState();
+            ApplyPrintScreenState(forceWake: wakeRequested);
         }
 
         public static void WakeDisplayForPrint()
@@ -89,25 +90,16 @@ namespace SnapmakerU1Monitor
                         SetTurnScreenOn(true);
                     }
                 }
-                else
-                {
-                    Window?.ClearFlags(
-                        WindowManagerFlags.KeepScreenOn |
-                        WindowManagerFlags.ShowWhenLocked |
-                        WindowManagerFlags.TurnScreenOn);
+                // KeepScreenOn and lock-screen visibility are also used by
+                // MainPage's 15-minute post-print policy. Only assert the flags
+                // during printing or an explicit wake; MainPage owns their release.
 
-                    if (OperatingSystem.IsAndroidVersionAtLeast(27))
-                    {
-                        SetShowWhenLocked(false);
-                        SetTurnScreenOn(false);
-                    }
-                }
 
                 if (wakeRequested && currentIntent?.HasExtra(WakeForPrintExtra) == true)
                     currentIntent.RemoveExtra(WakeForPrintExtra);
 
                 Diagnostics.Log(
-                    $"MAIN ACTIVITY PRINT SCREEN STATE: PRINTING={printing}; WAKE_REQUESTED={wakeRequested}; KEEP_SCREEN_ON={keepScreenOn}");
+                    $"MAIN ACTIVITY PRINT SCREEN STATE: PRINTING={printing}; WAKE_REQUESTED={wakeRequested}; ACTIVITY_WAKE_FLAGS_ASSERTED={keepScreenOn}");
             }
             catch (Exception ex)
             {

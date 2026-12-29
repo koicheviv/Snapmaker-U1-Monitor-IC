@@ -25,6 +25,7 @@ public sealed class PrinterMonitorForegroundService : Service
     private const string PrintChannelId = "snapmaker_background_print_events";
     private const int NotificationId = 2101;
     private const int PrintNotificationId = 2102;
+    public const string FullScreenPrintWakeEnabledKey = "full_screen_print_wake_enabled";
     private const string PrinterIpKey = "printer_ip";
     private const string PrinterPortKey = "printer_port";
     private const int DefaultPrinterPort = 7125;
@@ -340,17 +341,27 @@ public sealed class PrinterMonitorForegroundService : Service
                 ? "A new print has started."
                 : $"Print started: {filename}";
 
-            var builder = new AndroidX.Core.App.NotificationCompat.Builder(
-                    context,
-                    PrintChannelId)
+            // Keep the native builder used by the verified RC2 implementation.
+            // NotificationCompat's nullable fluent return annotations caused
+            // warning-as-error failures in the first RC3 attempt.
+            var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
+                ? new Notification.Builder(context, PrintChannelId)
+                : new Notification.Builder(context);
+
+            builder
                 .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
                 .SetContentTitle("Snapmaker U1 Monitor IC")
                 .SetContentText(text)
-                .SetStyle(new AndroidX.Core.App.NotificationCompat.BigTextStyle().BigText(text))
+                .SetStyle(new Notification.BigTextStyle().BigText(text))
                 .SetAutoCancel(true)
-                .SetCategory(AndroidX.Core.App.NotificationCompat.CategoryEvent)
-                .SetVisibility(AndroidX.Core.App.NotificationCompat.VisibilityPublic)
-                .SetPriority((int)AndroidX.Core.App.NotificationCompat.PriorityHigh);
+                .SetCategory(Notification.CategoryEvent)
+                .SetVisibility(NotificationVisibility.Public);
+
+            if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                builder.SetPriority((int)NotificationPriority.High);
+                builder.SetDefaults(NotificationDefaults.Vibrate);
+            }
 
             Intent launchIntent = new Intent(context, typeof(MainActivity));
             launchIntent.SetFlags(
@@ -373,18 +384,29 @@ public sealed class PrinterMonitorForegroundService : Service
             {
                 builder.SetContentIntent(pendingIntent);
 
-                bool canUseFullScreenIntent = true;
-                if (OperatingSystem.IsAndroidVersionAtLeast(34))
+                bool fullScreenWakeEnabled = Preferences.Default.Get(
+                    FullScreenPrintWakeEnabledKey,
+                    true);
+                bool canUseFullScreenIntent = fullScreenWakeEnabled;
+
+                if (fullScreenWakeEnabled &&
+                    OperatingSystem.IsAndroidVersionAtLeast(34))
+                {
                     canUseFullScreenIntent = manager.CanUseFullScreenIntent();
+                }
 
                 if (canUseFullScreenIntent)
                 {
                     builder.SetFullScreenIntent(pendingIntent, true);
                     Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN INTENT ATTACHED");
                 }
+                else if (fullScreenWakeEnabled)
+                {
+                    Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN INTENT NOT ALLOWED - NORMAL NOTIFICATION FALLBACK");
+                }
                 else
                 {
-                    Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN INTENT NOT ALLOWED - USER ACTION REQUIRED IN SETTINGS");
+                    Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN WAKE DISABLED BY USER - NORMAL NOTIFICATION");
                 }
             }
 

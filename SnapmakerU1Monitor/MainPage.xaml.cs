@@ -1285,6 +1285,11 @@ public partial class MainPage : ContentPage
 #endif
 
 #if ANDROID
+    private static bool IsFullScreenPrintWakeEnabled() =>
+        MauiPreferences.Get(
+            PrinterMonitorForegroundService.FullScreenPrintWakeEnabledKey,
+            true);
+
     private static bool IsFullScreenNotificationAccessAllowed()
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(34))
@@ -1298,14 +1303,26 @@ public partial class MainPage : ContentPage
         return manager?.CanUseFullScreenIntent() ?? false;
     }
 
-    private static string GetFullScreenNotificationSettingLabel()
-    {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(34))
-            return "Full-screen notifications: Not required";
+    private static string GetFullScreenNotificationSettingLabel() =>
+        IsFullScreenPrintWakeEnabled()
+            ? "Full-screen print wake: Enabled"
+            : "Full-screen print wake: Disabled";
 
-        return IsFullScreenNotificationAccessAllowed()
-            ? "Full-screen notifications: Allowed"
-            : "Enable full-screen notifications";
+    private async Task ToggleFullScreenPrintWakeAsync()
+    {
+        bool enabled = !IsFullScreenPrintWakeEnabled();
+        MauiPreferences.Set(
+            PrinterMonitorForegroundService.FullScreenPrintWakeEnabledKey,
+            enabled);
+
+        await DisplayAlertAsync(
+            "Full-screen print wake",
+            enabled
+                ? "Full-screen print wake is enabled for new print notifications. Android may still show a regular high-priority notification when special access is not granted."
+                : "Full-screen print wake is disabled. New print notifications will use the normal high-priority notification and its tap-to-open action.",
+            "OK");
+
+        Diagnostics.Log("FULL-SCREEN PRINT WAKE ENABLED: " + enabled);
     }
 
     private async Task ManageFullScreenNotificationAccessAsync()
@@ -1314,7 +1331,7 @@ public partial class MainPage : ContentPage
         {
             await DisplayAlertAsync(
                 "Full-screen notifications",
-                "Android does not require the separate full-screen notification access on this device.",
+                "Android does not require separate full-screen notification access on this device.",
                 "OK");
             return;
         }
@@ -1323,7 +1340,7 @@ public partial class MainPage : ContentPage
         {
             await DisplayAlertAsync(
                 "Full-screen notifications",
-                "Full-screen notification access is already allowed for Snapmaker U1 Monitor IC.",
+                "Full-screen notification access is already allowed for Snapmaker U1 Monitor IC. You can turn full-screen print wake off from this app's Settings.",
                 "OK");
             return;
         }
@@ -1352,7 +1369,13 @@ public partial class MainPage : ContentPage
     }
 #else
     private static string GetFullScreenNotificationSettingLabel() =>
-        "Full-screen notifications: Android only";
+        "Full-screen print wake: Android only";
+
+    private Task ToggleFullScreenPrintWakeAsync() =>
+        DisplayAlertAsync(
+            "Full-screen print wake",
+            "This setting is available only on Android.",
+            "OK");
 
     private Task ManageFullScreenNotificationAccessAsync() =>
         DisplayAlertAsync(
@@ -1371,7 +1394,8 @@ public partial class MainPage : ContentPage
             const string checkTestVersionOption = "Check test version (RC)";
             const string enableScreenAutoLockOption = "Enable Device Admin Auto-Lock";
             const string screenAutoLockEnabledOption = "Device Admin Auto-Lock: Enabled";
-            const string fullScreenNotificationOption = GetFullScreenNotificationSettingLabel();
+            string fullScreenNotificationOption = GetFullScreenNotificationSettingLabel();
+            const string fullScreenNotificationAccessOption = "Manage full-screen notification access";
             const string changeIpOption = "Change printer IP";
             const string advancedPortOption = "Moonraker port (Advanced)";
             const string languageOption = "Language";
@@ -1389,6 +1413,7 @@ public partial class MainPage : ContentPage
                 checkVersionOption,
                 checkTestVersionOption,
                 fullScreenNotificationOption,
+                fullScreenNotificationAccessOption,
                 screenAutoLockOption,
                 changeIpOption,
                 advancedPortOption,
@@ -1403,6 +1428,10 @@ public partial class MainPage : ContentPage
                 await CheckOfficialMonitorReleaseAsync(includePrereleases: true);
             }
             else if (action == fullScreenNotificationOption)
+            {
+                await ToggleFullScreenPrintWakeAsync();
+            }
+            else if (action == fullScreenNotificationAccessOption)
             {
                 await ManageFullScreenNotificationAccessAsync();
             }
