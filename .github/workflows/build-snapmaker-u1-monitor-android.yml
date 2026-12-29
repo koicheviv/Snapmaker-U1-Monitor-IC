@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: snapmaker-u1-monitor-standard-android-foreground-service-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -178,7 +178,8 @@ jobs:
           if ($manifestText -match "ScreenLockAccessibilityService|android.accessibilityservice.AccessibilityService|BIND_ACCESSIBILITY_SERVICE") {
             throw "AccessibilityService declaration remains in merged APK."
           }
-          if ($manifestText -notmatch "foregroundServiceType.*connectedDevice" -or
+          if ($manifestText -notmatch "foregroundServiceType" -or
+              $manifestText -notmatch "0x00000010" -or
               $manifestText -notmatch "PrinterMonitorForegroundService") {
             throw "Connected-device foreground monitor service is missing from the merged APK manifest."
           }
