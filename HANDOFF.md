@@ -5,7 +5,7 @@
 ## Current release state
 - Latest confirmed stable: **1.1.0**, Android `versionCode=2`; Release https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0.
 - Previous screen-wake test: **v1.1.4-rc.1**, app 1.1.4 / code 8, source `ecec43f4d13570be91e4b7b24b900f5d929d93eb`. Preserve its tag and APK: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.4-rc.1
-- Current foreground-service candidate: app **1.1.4 / code 9**, intended test tag **v1.1.4-rc.2**. Working branch: `feature/u1-foreground-monitor-service-rc2`. Latest source commit: `2d32fe30716ee21220e02b30587743acd03df670`; latest workflow fix: `e97a061a793117c4531c16855429946b59bb3e5c`. CI run `52507215461` passed tests/build/signing but the custom manifest assertion incorrectly expected padded hex; corrected to match aapt's actual `(type 0x11)0x10` encoding. Await fresh CI before reporting/publishing APK.
+- Last verified connected-device foreground-service test release: **v1.1.4-rc.2**, app 1.1.4 / Android `versionCode=9`, source commit `e97a061a793117c4531c16855429946b59bb3e5c`; CI run `52510574946` succeeded. Preserve its Release and APK: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.4-rc.2 (APK SHA-256 `af01f7d43954c88eefe2274ea3bd7ebff1025149d54665a3d6895b136d5a686e`).
 - Never overwrite any existing Release, tag, APK or source archive. Do not publish stable 1.1.4 until physical printer/phone tests pass.
 
 ## Build, signing and release procedure
@@ -15,11 +15,27 @@
 - CI must run all deterministic tests, ARM64 build and signed publish with warnings as errors; verify signature, identity, version, merged permissions, service declaration/type, `debuggable=false`, APK SHA-256 and Release asset digest.
 - Every source commit needs a commit-pinned ZIP archive and SHA-256. Actions artifacts are traceability only; the verified APK must be attached to a new GitHub prerelease. Never use `--clobber`.
 
+
+## Mandatory pre-CI gate — protect GitHub Actions usage
+- GitHub Actions is the final verification gate, not the first compiler or debugger. Never push a known-unreviewed change just to discover whether it compiles.
+- Before any push that triggers Android CI, read the complete current HANDOFF.md and HISTORY.md, verify repository/branch/HEAD, then review the complete diff and every changed file from beginning to end.
+- Review the entire affected workflow before CI: YAML structure, PowerShell scripts, build commands, version assertions, merged-manifest checks, signing checks, tag/Release guards and artifact paths. Do not validate only the changed workflow lines.
+- Run the same available deterministic tests and Release Android ARM64 build/publish commands locally before pushing, with warnings treated as errors. Check C# API signatures, nullable-flow paths, Android API guards, manifest declarations and expected version/code. Inspect generated APK/manifest/signature locally when the toolchain supports it.
+- If the local environment cannot run the exact Android workload or signing step, state that limitation explicitly and complete every available test/static/API/workflow review first. Never describe an unrun local check as passed, and never push while a known compiler, test or workflow defect remains.
+- Group all related fixes into one reviewed commit. Do not push one speculative fix at a time and do not use repeated Actions runs as an incremental compile loop.
+- After a failed run, inspect the complete relevant job log, identify all root causes, fix them together, repeat the full pre-CI gate, and only then start one new run. Keep Actions runs to the minimum needed for genuine final verification.
+- Documentation-only edits to root HANDOFF.md/HISTORY.md do not need an Android build. The current workflow push filter watches `SnapmakerU1Monitor/**` and `.github/workflows/build-snapmaker-u1-monitor-android.yml`; preserve that separation unless there is a specific reason to change it.
+
+## Current RC3 verification state
+- RC3 source commit: `f3d27ac321011d89e0b2e15fd92682eec9169bd0`; app 1.1.4 / Android `versionCode=10`; intended tag `v1.1.4-rc.3`.
+- CI run `52516953303` failed in the ARM64 compile step with 11 compiler errors (including `Activity.SetIntent` argument mismatch, nullable dereferences in `PrinterMonitorForegroundService.cs`, and a non-constant `const` initializer in `MainPage.xaml.cs`). The 22 deterministic regression tests passed, but no APK was built/published and no RC3 Release/tag was created.
+- Source archive traceability artifact ID `18143950938` exists for the failed run; it is not an APK or a Release. Do not rerun this commit unchanged. Resolve all known issues together, review the entire workflow and complete the pre-CI gate before another push that starts Actions.
+
 ## Active scope and architecture
 - Standard Android only. Do not touch LG G2 or Spool Loader source, assets or workflows.
 - Foreground Android service uses `connectedDevice`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE` and `CHANGE_WIFI_STATE`; starts while MainActivity is foreground; uses `START_STICKY`, ongoing low-importance notification, Partial WakeLock and Wi-Fi lock.
 - MainPage owns the 3-second printer poll while Activity is resumed. It cancels that loop on Activity pause; the service takes over polling while Activity is paused and records request duration/errors. On Activity resume, UI polling restarts. Do not allow duplicate simultaneous polling loops.
-- On background transition to printing/paused, service requests a short screen wake and asks a live MainActivity to apply ShowWhenLocked/TurnScreenOn/KeepScreenOn. If Android has recreated only the service and no Activity exists, the wake lock can light the display briefly but cannot bypass Android's background-activity-launch restrictions; the notification offers a tap-to-open path. Do not add FullScreenIntent.
+- RC2 baseline uses a normal tap-to-open print notification. The unverified RC3 candidate at branch HEAD adds `USE_FULL_SCREEN_INTENT` and a full-screen notification/PendingIntent path; treat this as experimental until compilation, automated checks and physical Android/OEM behavior are verified. Do not assume FullScreenIntent is working merely because it is present in source.
 - Do not add `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, location, camera, media or storage permissions. `connectedDevice` prerequisites include `CHANGE_WIFI_STATE`; no Nearby Wi-Fi/location runtime prompt is needed.
 - Camera snapshot interval 1500 ms while expanded/foreground; WebSocket `camera.start_monitor` heartbeat every 10 s; camera stops on Activity pause and at the existing 15-minute idle deadline.
 - Preserve chamber-light G-code, Device Admin force-lock and strong-auth warning, existing print notifications, A/B camera image buffering, updater validation and `TimeSpan.TotalHours` / date-aware ETA.
