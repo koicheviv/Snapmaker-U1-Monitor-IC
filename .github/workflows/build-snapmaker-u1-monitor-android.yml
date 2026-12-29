@@ -249,7 +249,7 @@ jobs:
           retention-days: 90
 
       - name: Publish verified stable 1.1.7 APK directly to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' && inputs.physical_verification_confirmed == true
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_dispatch' && inputs.physical_verification_confirmed == true)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

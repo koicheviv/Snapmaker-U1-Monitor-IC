@@ -41,7 +41,7 @@
 - Next build: **1.1.7** / Android `versionCode=14`; preserve package ID and signing certificate.
 - Cold start in an idle printer state never creates a post-print deadline or retry, regardless of persisted `screen_keep_on_released`. The latch only prevents reacquiring `KeepScreenOn`.
 - `DevicePolicyManager.LockNow()` is eligible only after a real active-print to idle transition observed during the current app session and the 15-minute post-print deadline.
-- Workflow push on `master` runs CI; manual `workflow_dispatch` defaults `physical_verification_confirmed=true` to allow a one-click stable publish. Existing tag/release guards and APK identity/signature/digest validations remain.
+- Workflow push on `master` runs CI and publishes stable v1.1.7 after all APK checks pass; manual `workflow_dispatch` also defaults `physical_verification_confirmed=true`. Existing tag/release collision guards and APK identity/signature/digest validations remain.
 
 ## Remaining hardware follow-up after stable 1.1.6
 - Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.

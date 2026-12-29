@@ -472,3 +472,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Added deterministic tests for cold idle startup with and without the persisted release latch. The latch test verifies no due deadline, no pending retry and no `KeepScreenOn` reacquisition.
 - App version set to 1.1.7 / Android versionCode 14. Workflow now runs on pushes to `master`; manual stable publication defaults its confirmation input to true and retains collision, signature, manifest and digest checks.
 - All source, tests, project version, workflow and handoff/history changes are grouped in this single commit. CI and release verification are pending; no build or APK result is claimed here.
+
+
+## 2026-12-29 — v1.1.7 publishing trigger correction
+
+- Run #61 / ID `52584333410` successfully passed regression tests, ARM64 build, APK signing and source archive creation for commit `fae21a0c685486f2604ad28456ea821913b43d2a`; stable publishing was skipped because the publishing step accepted only `workflow_dispatch`.
+- Corrected the workflow publishing condition so a push to `master` publishes the already-validated v1.1.7 APK directly to a new stable GitHub Release. Manual dispatch remains available with confirmation default true. Existing tag/release collision checks remain; no existing release or asset is overwritten.
+- This is a workflow-only correction; it intentionally triggers a fresh CI run. Record the final run, APK digest, source archive digest and Release URL after verification.
