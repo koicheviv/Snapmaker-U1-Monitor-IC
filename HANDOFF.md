@@ -5,7 +5,7 @@
 ## Current release state
 - Latest confirmed stable: **1.1.0**, Android `versionCode=2`; Release https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0.
 - Previous screen-wake test: **v1.1.4-rc.1**, app 1.1.4 / code 8, source `ecec43f4d13570be91e4b7b24b900f5d929d93eb`. Preserve its tag and APK: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.4-rc.1
-- Current foreground-service candidate: app **1.1.4 / code 9**, intended test tag **v1.1.4-rc.2**. Working branch: `feature/u1-foreground-monitor-service-rc2`. Latest source commit: `2d32fe30716ee21220e02b30587743acd03df670`; manifest validation correction workflow commit: `e255a5d0cff1900443db319f8862048da1715f39`. CI must pass before any RC2 APK is reported or published.
+- Current foreground-service candidate: app **1.1.4 / code 9**, intended test tag **v1.1.4-rc.2**. Working branch: `feature/u1-foreground-monitor-service-rc2`. Latest source commit: `2d32fe30716ee21220e02b30587743acd03df670`; latest workflow fix: `e97a061a793117c4531c16855429946b59bb3e5c`. CI run `52507215461` passed tests/build/signing but the custom manifest assertion incorrectly expected padded hex; corrected to match aapt's actual `(type 0x11)0x10` encoding. Await fresh CI before reporting/publishing APK.
 - Never overwrite any existing Release, tag, APK or source archive. Do not publish stable 1.1.4 until physical printer/phone tests pass.
 
 ## Build, signing and release procedure
