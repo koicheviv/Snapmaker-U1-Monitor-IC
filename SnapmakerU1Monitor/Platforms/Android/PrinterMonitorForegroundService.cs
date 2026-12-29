@@ -1,5 +1,6 @@
 #if ANDROID
 using System.Diagnostics;
+using System.Text.Json;
 using Android.App;
 using Android.Content;
 using Android.Net.Wifi;
