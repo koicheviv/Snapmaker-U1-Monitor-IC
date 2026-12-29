@@ -179,10 +179,14 @@ jobs:
           if ($manifestText -match "ScreenLockAccessibilityService|android.accessibilityservice.AccessibilityService|BIND_ACCESSIBILITY_SERVICE") {
             throw "AccessibilityService declaration remains in merged APK."
           }
-          if ($manifestText -notmatch "foregroundServiceType" -or
-              $manifestText -notmatch "0x00000010" -or
-              $manifestText -notmatch "PrinterMonitorForegroundService") {
-            throw "Connected-device foreground monitor service is missing from the merged APK manifest."
+          $serviceName = "com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService"
+          $dumpedService = $manifestText -match [regex]::Escape($serviceName) -or
+            $manifestText -match 'name="[^"]*PrinterMonitorForegroundService'
+          $connectedDeviceType = $manifestText -match "foregroundServiceType" -and
+            $manifestText -match "0x00000010"
+          if (!$dumpedService -or !$connectedDeviceType) {
+            $manifestTree | Write-Output
+            throw "Connected-device foreground monitor service declaration/type is missing from the merged APK manifest. Expected service: $serviceName; foundService=$dumpedService; foundConnectedDeviceType=$connectedDeviceType"
           }
 
           $apkanalyzer = Get-ChildItem -Path $sdkRoot -Filter "apkanalyzer.bat" -File -Recurse |
