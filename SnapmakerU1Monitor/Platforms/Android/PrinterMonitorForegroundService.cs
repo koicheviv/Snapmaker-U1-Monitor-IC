@@ -22,7 +22,9 @@ namespace SnapmakerU1Monitor;
 public sealed class PrinterMonitorForegroundService : Service
 {
     private const string ChannelId = "snapmaker_printer_monitor";
+    private const string PrintChannelId = "snapmaker_background_print_events";
     private const int NotificationId = 2101;
+    private const int PrintNotificationId = 2102;
     private const string PrinterIpKey = "printer_ip";
     private const string PrinterPortKey = "printer_port";
     private const int DefaultPrinterPort = 7125;
@@ -101,6 +103,16 @@ public sealed class PrinterMonitorForegroundService : Service
         };
         channel.SetShowBadge(false);
         manager.CreateNotificationChannel(channel);
+
+        var printChannel = new NotificationChannel(
+            PrintChannelId,
+            "Printer print events",
+            NotificationImportance.High)
+        {
+            Description = "Alerts when a new Snapmaker U1 print starts."
+        };
+        printChannel.EnableVibration(true);
+        manager.CreateNotificationChannel(printChannel);
     }
 
     private Notification BuildNotification()
@@ -243,10 +255,18 @@ public sealed class PrinterMonitorForegroundService : Service
                 .GetProperty("state");
 
             string state = stateElement.GetString() ?? "idle";
+            JsonElement printStats = document.RootElement
+                .GetProperty("result")
+                .GetProperty("status")
+                .GetProperty("print_stats");
+            string filename = printStats.TryGetProperty("filename", out JsonElement filenameElement)
+                ? filenameElement.GetString() ?? string.Empty
+                : string.Empty;
+
             Diagnostics.Log(
                 $"BACKGROUND PRINTER POLL OK; STATE={state}; ELAPSED_MS={timer.ElapsedMilliseconds}");
 
-            ObservePrinterState(state, "FOREGROUND_SERVICE");
+            ObservePrinterState(state, "FOREGROUND_SERVICE", filename);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -266,7 +286,7 @@ public sealed class PrinterMonitorForegroundService : Service
         ObservePrinterState(state, "MAIN_PAGE");
     }
 
-    private static void ObservePrinterState(string state, string source)
+    private static void ObservePrinterState(string state, string source, string filename = "")
     {
         if (string.IsNullOrWhiteSpace(state))
             return;
@@ -285,12 +305,95 @@ public sealed class PrinterMonitorForegroundService : Service
         Diagnostics.Log(
             $"BACKGROUND NEW PRINT DETECTED; PREVIOUS={previous}; CURRENT={state}; SOURCE={source}");
 
+        ShowPrintStartedNotification(filename);
         WakeDisplayForNewPrint();
     }
 
     private static bool IsActive(string state) =>
         state.Equals("printing", StringComparison.OrdinalIgnoreCase) ||
         state.Equals("paused", StringComparison.OrdinalIgnoreCase);
+
+    private void ShowPrintStartedNotification(string filename)
+    {
+        try
+        {
+            if (IsLgDevice())
+            {
+                Diagnostics.Log("BACKGROUND PRINT NOTIFICATION SKIPPED - LG DEVICE");
+                return;
+            }
+
+            if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
+                CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Android.Content.PM.Permission.Granted)
+            {
+                Diagnostics.Log("BACKGROUND PRINT NOTIFICATION SKIPPED - POST_NOTIFICATIONS NOT GRANTED");
+                return;
+            }
+
+            var manager = GetSystemService(NotificationService) as NotificationManager;
+            if (manager == null)
+                return;
+
+            string text = string.IsNullOrWhiteSpace(filename)
+                ? "A new print has started."
+                : $"Print started: {filename}";
+
+            var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
+                ? new Notification.Builder(this, PrintChannelId)
+                : new Notification.Builder(this);
+
+            builder
+                .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
+                .SetContentTitle("Snapmaker U1 Monitor IC")
+                .SetContentText(text)
+                .SetStyle(new Notification.BigTextStyle().BigText(text))
+                .SetAutoCancel(true)
+                .SetCategory(Notification.CategoryEvent)
+                .SetVisibility(NotificationVisibility.Public);
+
+            if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                builder.SetPriority((int)NotificationPriority.High);
+                builder.SetDefaults(NotificationDefaults.Vibrate);
+            }
+
+            Intent? launchIntent = PackageManager?.GetLaunchIntentForPackage(
+                PackageName ?? string.Empty);
+            if (launchIntent != null)
+            {
+                launchIntent.SetFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+                PendingIntentFlags pendingFlags = PendingIntentFlags.UpdateCurrent;
+                if (OperatingSystem.IsAndroidVersionAtLeast(23))
+                    pendingFlags |= PendingIntentFlags.Immutable;
+
+                PendingIntent? pendingIntent = PendingIntent.GetActivity(
+                    this,
+                    PrintNotificationId,
+                    launchIntent,
+                    pendingFlags);
+                if (pendingIntent != null)
+                    builder.SetContentIntent(pendingIntent);
+            }
+
+            manager.Notify(PrintNotificationId, builder.Build());
+            Diagnostics.Log("BACKGROUND PRINT START NOTIFICATION SENT: " + text);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("Background print notification", ex);
+        }
+    }
+
+    private static bool IsLgDevice()
+    {
+        string manufacturer = Build.Manufacturer ?? string.Empty;
+        string brand = Build.Brand ?? string.Empty;
+
+        return manufacturer.Contains("LGE", StringComparison.OrdinalIgnoreCase)
+               || manufacturer.Equals("LG", StringComparison.OrdinalIgnoreCase)
+               || brand.Equals("LG", StringComparison.OrdinalIgnoreCase)
+               || brand.Equals("LGE", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static void WakeDisplayForNewPrint()
     {
