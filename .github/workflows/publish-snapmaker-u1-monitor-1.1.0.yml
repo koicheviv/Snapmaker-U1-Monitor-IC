@@ -1,0 +1,69 @@
+name: Publish Snapmaker U1 Monitor IC Android 1.1.0
+
+on:
+  push:
+    branches:
+      - feature/u1-camera-standard-android
+    paths:
+      - ".github/workflows/publish-snapmaker-u1-monitor-1.1.0.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the exact successful build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.0-717cdf6e51b1cbb535e15d6574099236e446b04e
+          path: dist
+          repository: koicheviv/Snapmaker-U1-Monitor-IC
+          run-id: 52128297179
+          github-token: ${{ github.token }}
+
+      - name: Verify APK identity, checksum and signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="dist/Snapmaker-U1-Monitor-IC-Android-1.1.0.apk"
+          test -s "$APK"
+          ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          EXPECTED_SHA="9bd27fcbe9a93be0ca6df721932dc075bbdc8eb3ca461c234fefa887af64e088"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+          grep -q "$EXPECTED_SHA" dist/APK-SHA256SUMS.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" dist/APK-SIGNATURE.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" dist/APK-SIGNATURE.txt
+          grep -q "cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4" dist/APK-SIGNATURE.txt
+          echo "Verified APK SHA-256: $ACTUAL_SHA"
+          stat --printf="Verified APK size: %s bytes\n" "$APK"
+
+      - name: Create the new v1.1.0 GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="koicheviv/Snapmaker-U1-Monitor-IC"
+          if gh release view v1.1.0 --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release v1.1.0 already exists; refusing to replace or overwrite anything."
+            exit 1
+          fi
+          cat > release-notes.md <<'NOTES'
+          Snapmaker U1 Monitor IC 1.1.0 — Standard Android (ARM64).
+
+          Built from source commit 717cdf6e51b1cbb535e15d6574099236e446b04e.
+          APK signature verified (v1/v2/v3). SHA-256:
+          9bd27fcbe9a93be0ca6df721932dc075bbdc8eb3ca461c234fefa887af64e088
+
+          This release is provided for installation and physical verification on a Snapmaker U1 printer. Camera, chamber-light and printer-behavior checks are to be completed by the user after installation.
+          NOTES
+          gh release create v1.1.0 dist/Snapmaker-U1-Monitor-IC-Android-1.1.0.apk \
+            --repo "$REPO" \
+            --target 717cdf6e51b1cbb535e15d6574099236e446b04e \
+            --title "Snapmaker U1 Monitor IC v1.1.0 – Standard Android" \
+            --notes-file release-notes.md
+          gh release view v1.1.0 --repo "$REPO" --json url,tagName,assets \
+            --jq '.url, .tagName, (.assets[] | [.name, .size, .digest, .url] | @tsv)'

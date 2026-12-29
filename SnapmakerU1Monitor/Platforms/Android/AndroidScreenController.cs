@@ -4,17 +4,14 @@ using Android.App.Admin;
 using Android.Content;
 using Android.Net.Wifi;
 using Android.OS;
-using Android.Provider;
 using Android.Views;
+using Microsoft.Maui.ApplicationModel;
 
 namespace SnapmakerU1Monitor;
 
 public class AndroidScreenController
 {
-    private const long ScreenWakeTimeoutMilliseconds = 7000;
-    private const string AccessibilityLockServiceClass =
-        "com.companyname.snapmakeru1monitor.ScreenLockAccessibilityService";
-
+    private const long ScreenWakeTimeoutMilliseconds = 3000;
     private readonly Activity _activity;
     private readonly Context _appContext;
 
@@ -58,70 +55,6 @@ public class AndroidScreenController
         _adminComponent = new ComponentName(
             _appContext,
             Java.Lang.Class.FromType(typeof(ScreenAdminReceiver)));
-    }
-
-    // GLOBAL_ACTION_LOCK_SCREEN was added in Android 9 / API 28.
-    // Older devices such as the LG G2 continue to use Device Admin.
-    public bool UsesAccessibilityLock =>
-        (int)Build.VERSION.SdkInt >= 28;
-
-    public bool IsAccessibilityLockEnabled()
-    {
-        try
-        {
-            if (!UsesAccessibilityLock)
-                return false;
-
-            string? enabledServices = Settings.Secure.GetString(
-                _appContext.ContentResolver,
-                Settings.Secure.EnabledAccessibilityServices);
-
-            if (string.IsNullOrWhiteSpace(enabledServices))
-                return false;
-
-            string? packageName = _appContext.PackageName;
-            if (string.IsNullOrWhiteSpace(packageName))
-                return false;
-
-            var component = new ComponentName(
-                packageName,
-                AccessibilityLockServiceClass);
-
-            string expected = component.FlattenToString();
-
-            foreach (string entry in enabledServices.Split(':'))
-            {
-                if (string.Equals(
-                    entry,
-                    expected,
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.LogException("IsAccessibilityLockEnabled", ex);
-            return false;
-        }
-    }
-
-    public void RequestAccessibilityLockActivation()
-    {
-        try
-        {
-            _activity.StartActivity(
-                new Intent(Settings.ActionAccessibilitySettings));
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.LogException(
-                "RequestAccessibilityLockActivation",
-                ex);
-        }
     }
 
     public void StartMonitoring()
@@ -191,11 +124,21 @@ public class AndroidScreenController
 
     public void SetKeepScreenOn(bool keepOn)
     {
+        // Window flags must be changed on Android's main/UI thread.
+        if (!MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(() => SetKeepScreenOn(keepOn));
+            Diagnostics.Log(
+                "KEEP_SCREEN_ON CHANGE MARSHALLED TO UI THREAD: " + keepOn);
+            return;
+        }
+
         try
         {
             Android.Views.Window? window = _activity.Window;
             if (window == null)
             {
+                Diagnostics.Log("KEEP_SCREEN_ON CHANGE SKIPPED: WINDOW IS NULL");
                 return;
             }
 
@@ -205,20 +148,25 @@ public class AndroidScreenController
             }
             else
             {
+                // Clear KeepScreenOn explicitly so the OS can turn the display off.
+                window.ClearFlags(WindowManagerFlags.KeepScreenOn);
                 window.ClearFlags(
-                    WindowManagerFlags.KeepScreenOn |
                     WindowManagerFlags.ShowWhenLocked |
                     WindowManagerFlags.DismissKeyguard |
                     WindowManagerFlags.TurnScreenOn);
             }
 
             // These Activity APIs were added in Android 8.1 (API 27).
-            // The version guard is recognized by the .NET platform analyzer.
             if (OperatingSystem.IsAndroidVersionAtLeast(27))
             {
                 _activity.SetShowWhenLocked(keepOn);
                 _activity.SetTurnScreenOn(keepOn);
             }
+
+            Diagnostics.Log(
+                keepOn
+                    ? "WINDOW KEEP_SCREEN_ON SET ON UI THREAD"
+                    : "WINDOW KEEP_SCREEN_ON CLEARED ON UI THREAD");
         }
         catch (Exception ex)
         {
@@ -228,6 +176,13 @@ public class AndroidScreenController
 
     public void WakeScreen()
     {
+        if (!MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(WakeScreen);
+            Diagnostics.Log("SCREEN WAKE REQUEST MARSHALLED TO ANDROID UI THREAD");
+            return;
+        }
+
         try
         {
             Android.Views.Window? window = _activity.Window;
@@ -243,39 +198,45 @@ public class AndroidScreenController
                 return;
             }
 
+            // A short screen-bright wake lock turns the display on even when
+            // the device is locked or the display has gone to sleep.
+            if (_screenWakeLock != null)
+            {
+                if (_screenWakeLock.IsHeld)
+                    _screenWakeLock.Release();
+
+                _screenWakeLock.Acquire(ScreenWakeTimeoutMilliseconds);
+            }
+
+            // Platform.CurrentActivity is MainActivity for this MAUI app.
+            // Set the lock-screen/window behavior on that Activity instance.
             if (OperatingSystem.IsAndroidVersionAtLeast(27))
             {
-                // Android 8.1+: use the Activity APIs recommended by Android.
-                // This can show the Activity over the lock screen, but does not
-                // bypass a secure PIN, pattern, password or biometric lock.
-                _activity.SetShowWhenLocked(true);
-                _activity.SetTurnScreenOn(true);
-                window.AddFlags(WindowManagerFlags.KeepScreenOn);
+                if (_activity is MainActivity mainActivity)
+                {
+                    mainActivity.SetShowWhenLocked(true);
+                    mainActivity.SetTurnScreenOn(true);
+                }
+                else
+                {
+                    _activity.SetShowWhenLocked(true);
+                    _activity.SetTurnScreenOn(true);
+                }
             }
             else
             {
                 // Compatibility path for older Android versions such as LG G2.
                 window.AddFlags(
-                    WindowManagerFlags.KeepScreenOn |
                     WindowManagerFlags.ShowWhenLocked |
                     WindowManagerFlags.DismissKeyguard |
                     WindowManagerFlags.TurnScreenOn);
             }
 
-            // Retain a short wake lock as an OEM fallback.
-            if (_screenWakeLock != null)
-            {
-                if (_screenWakeLock.IsHeld)
-                {
-                    _screenWakeLock.Release();
-                }
-
-                _screenWakeLock.Acquire(ScreenWakeTimeoutMilliseconds);
-            }
-
             Diagnostics.Log(
                 "SCREEN WAKE REQUESTED; API=" +
-                Build.VERSION.SdkInt);
+                Build.VERSION.SdkInt +
+                "; WAKELOCK_AUTO_RELEASE_MS=" +
+                ScreenWakeTimeoutMilliseconds);
         }
         catch (Exception ex)
         {
@@ -285,41 +246,30 @@ public class AndroidScreenController
 
     public bool LockScreen()
     {
+        if (!MainThread.IsMainThread)
+        {
+            Diagnostics.Log("SCREEN LOCK FAILED: LOCKNOW MUST RUN ON ANDROID UI THREAD");
+            return false;
+        }
+
         try
         {
-            if (UsesAccessibilityLock)
-            {
-                if (!IsAccessibilityLockEnabled())
-                {
-                    Diagnostics.Log(
-                        "SCREEN LOCK FAILED: ACCESSIBILITY SERVICE NOT ENABLED");
-                    return false;
-                }
-
-                bool locked = ScreenLockAccessibilityService.TryLockScreen();
-                Diagnostics.Log(
-                    locked
-                        ? "SCREEN LOCK REQUESTED VIA ACCESSIBILITY GLOBAL ACTION"
-                        : "SCREEN LOCK FAILED: ACCESSIBILITY SERVICE NOT CONNECTED");
-
-                return locked;
-            }
-
-            // Compatibility path for Android 8.1 and older (including LG G2).
-            if (!IsAdminEnabled())
-            {
-                Diagnostics.Log("SCREEN LOCK FAILED: ADMIN NOT ENABLED");
-                return false;
-            }
-
             if (_devicePolicyManager == null)
             {
                 Diagnostics.Log("SCREEN LOCK FAILED: DEVICE POLICY MANAGER IS NULL");
                 return false;
             }
 
+            if (!IsAdminEnabled())
+            {
+                Diagnostics.Log("SCREEN LOCK FAILED: DEVICE ADMIN NOT ENABLED");
+                return false;
+            }
+
+            // ScreenAdminReceiver requests the force-lock policy.
+            // Android may require strong authentication after this call.
             _devicePolicyManager.LockNow();
-            Diagnostics.Log("SCREEN LOCKED VIA DEVICE ADMIN (LEGACY ANDROID)");
+            Diagnostics.Log("SCREEN LOCKED VIA DEVICE ADMIN");
             return true;
         }
         catch (Exception ex)

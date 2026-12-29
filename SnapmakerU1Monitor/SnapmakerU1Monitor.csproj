@@ -17,8 +17,8 @@
 		<ApplicationTitle>SnapmakerU1Monitor</ApplicationTitle>
 		<ApplicationId>com.companyname.snapmakeru1monitor</ApplicationId>
 
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1.6</ApplicationDisplayVersion>
+		<ApplicationVersion>13</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
 
@@ -45,6 +45,10 @@
 		<!-- Use .NET HTTP handler -->
 		<UseNativeHttpHandler>false</UseNativeHttpHandler>
 
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net10.0-android'">
+		<AndroidDebuggable>false</AndroidDebuggable>
 	</PropertyGroup>
 
 	<ItemGroup>

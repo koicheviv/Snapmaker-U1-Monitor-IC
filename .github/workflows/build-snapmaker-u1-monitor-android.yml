@@ -1,0 +1,352 @@
+name: Build Snapmaker U1 Monitor IC (Standard Android)
+# Stable 1.1.6: auto-filled device/app details in editable Help search fields
+
+on:
+  push:
+    branches:
+      - feature/u1-camera-standard-android
+      - feature/u1-foreground-monitor-service-rc2
+    paths:
+      - "SnapmakerU1Monitor/**"
+      - ".github/workflows/build-snapmaker-u1-monitor-android.yml"
+  workflow_dispatch:
+    inputs:
+      physical_verification_confirmed:
+        description: Confirm that the required physical phone/printer checks for this stable release have passed
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapmaker-u1-monitor-standard-android-foreground-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android workload
+        shell: pwsh
+        run: dotnet workload install maui-android
+
+      - name: Validate signing secrets and restore keystore
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          $required = @(
+            "ANDROID_KEYSTORE_BASE64",
+            "ANDROID_KEYSTORE_PASSWORD",
+            "ANDROID_KEY_ALIAS",
+            "ANDROID_KEY_PASSWORD"
+          )
+          foreach ($name in $required) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing GitHub Actions secret: $name. Add all Android signing secrets in repository Settings > Secrets and variables > Actions, then rerun this workflow."
+            }
+          }
+          $keystorePath = Join-Path $env:RUNNER_TEMP "snapmaker-u1-monitor-signing.keystore"
+          [IO.File]::WriteAllBytes(
+            $keystorePath,
+            [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64)
+          )
+          if (!(Test-Path $keystorePath) -or (Get-Item $keystorePath).Length -eq 0) {
+            throw "The decoded Android keystore is missing or empty."
+          }
+          "ANDROID_KEYSTORE_PATH=$keystorePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run deterministic regression tests
+        shell: pwsh
+        run: dotnet test SnapmakerU1Monitor.Tests/SnapmakerU1Monitor.Tests.csproj --configuration Release --verbosity minimal -warnaserror
+
+      - name: Restore Android target
+        shell: pwsh
+        run: dotnet restore SnapmakerU1Monitor/SnapmakerU1Monitor.csproj -p:TargetFramework=net10.0-android
+
+      - name: Build Standard Android ARM64 with zero warnings
+        shell: pwsh
+        run: dotnet build SnapmakerU1Monitor/SnapmakerU1Monitor.csproj --configuration Release --framework net10.0-android --runtime android-arm64 --verbosity minimal -warnaserror
+
+      - name: Publish signed Standard Android ARM64 APK
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          dotnet publish SnapmakerU1Monitor/SnapmakerU1Monitor.csproj `
+            --configuration Release `
+            --framework net10.0-android `
+            --runtime android-arm64 `
+            -p:RuntimeIdentifiers=android-arm64 `
+            -p:AndroidPackageFormat=apk `
+            -p:AndroidKeyStore=true `
+            "-p:AndroidSigningKeyStore=$env:ANDROID_KEYSTORE_PATH" `
+            "-p:AndroidSigningKeyAlias=$env:ANDROID_KEY_ALIAS" `
+            "-p:AndroidSigningKeyPass=$env:ANDROID_KEY_PASSWORD" `
+            "-p:AndroidSigningStorePass=$env:ANDROID_KEYSTORE_PASSWORD" `
+            -warnaserror
+
+          $publishDir = "SnapmakerU1Monitor/bin/Release/net10.0-android/android-arm64/publish"
+          $signedApks = @(Get-ChildItem -Path $publishDir -Filter "*-Signed.apk" -File)
+          Write-Host "Signed APK candidates in publish directory:"
+          $signedApks | ForEach-Object { Write-Host $_.FullName }
+          if ($signedApks.Count -ne 1) {
+            throw "Expected exactly one *-Signed.apk in $publishDir, found $($signedApks.Count)."
+          }
+
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.6.apk"
+          $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
+          Copy-Item $signedApks[0].FullName $apkPath -Force
+
+          $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          $apksigner = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "apksigner.bat" -File -Recurse |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (!$apksigner) {
+            throw "Android apksigner was not found in the installed SDK build-tools."
+          }
+
+          $signatureReport = & $apksigner.FullName verify --verbose --print-certs $apkPath 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $signatureReport | Write-Output
+            throw "APK signature verification failed."
+          }
+          $signatureReport | Tee-Object -FilePath "APK-SIGNATURE.txt"
+          $signatureText = $signatureReport -join "`n"
+          $expectedSigningCertificate = "cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4"
+          if (!$signatureText.ToLowerInvariant().Contains($expectedSigningCertificate)) {
+            throw "Signing certificate changed. Refusing to produce an APK that cannot update the existing Monitor installation."
+          }
+
+          $aapt = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Filter "aapt.exe" -File -Recurse |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (!$aapt) { throw "Android aapt was not found." }
+
+          $permissionReport = & $aapt.FullName dump permissions $apkPath 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $permissionReport | Write-Output
+            throw "Unable to inspect merged APK permissions."
+          }
+          $permissionReport | Out-File -FilePath "APK-PERMISSIONS.txt" -Encoding utf8
+          $permissionText = $permissionReport -join "`n"
+
+          $requiredPermissions = @(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.WAKE_LOCK",
+            "android.permission.CHANGE_WIFI_STATE",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.USE_FULL_SCREEN_INTENT"
+          )
+          foreach ($permission in $requiredPermissions) {
+            if (!$permissionText.Contains($permission)) {
+              throw "Expected existing app permission is missing: $permission"
+            }
+          }
+
+          $forbiddenPermissions = @(
+            "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
+            "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO",
+            "READ_MEDIA_VISUAL_USER_SELECTED", "CAMERA",
+            "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION",
+            "ACCESS_BACKGROUND_LOCATION"
+          )
+          foreach ($permission in $forbiddenPermissions) {
+            if ($permissionText -match [regex]::Escape($permission)) {
+              throw "Unexpected sensitive permission in merged APK: $permission"
+            }
+          }
+
+          $manifestTree = & $aapt.FullName dump xmltree $apkPath AndroidManifest.xml 2>&1
+          $manifestText = $manifestTree -join "`n"
+          if ($manifestText -match "ScreenLockAccessibilityService|android.accessibilityservice.AccessibilityService|BIND_ACCESSIBILITY_SERVICE") {
+            throw "AccessibilityService declaration remains in merged APK."
+          }
+          $serviceName = "com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService"
+          $dumpedService = $manifestText -match [regex]::Escape($serviceName) -or
+            $manifestText -match 'name="[^"]*PrinterMonitorForegroundService'
+          # aapt xmltree prints enum attributes as e.g. (type 0x11)0x10, not 0x00000010.
+          $connectedDeviceType = $manifestText -match 'foregroundServiceType[^\r\n]*0x10(?:\s|$)'
+          if (!$dumpedService -or !$connectedDeviceType) {
+            $manifestTree | Write-Output
+            throw "Connected-device foreground monitor service declaration/type is missing from the merged APK manifest. Expected service: $serviceName; foundService=$dumpedService; foundConnectedDeviceType=$connectedDeviceType"
+          }
+          $fullScreenIntentPermission = $manifestText -match 'android\.permission\.USE_FULL_SCREEN_INTENT'
+          if (!$fullScreenIntentPermission) {
+            $manifestTree | Write-Output
+            throw "USE_FULL_SCREEN_INTENT is missing from the merged APK manifest."
+          }
+          $singleTopLaunchMode = $manifestText -match 'launchMode[^\r\n]*0x1(?:\s|$)'
+          if (!$singleTopLaunchMode) {
+            $manifestTree | Write-Output
+            throw "MainActivity must use LaunchMode.SingleTop in the merged APK manifest."
+          }
+
+          $apkanalyzer = Get-ChildItem -Path $sdkRoot -Filter "apkanalyzer.bat" -File -Recurse |
+            Select-Object -First 1
+          if (!$apkanalyzer) {
+            throw "Android apkanalyzer was not found; debuggable state cannot be verified."
+          }
+          $debuggable = (& $apkanalyzer.FullName manifest debuggable $apkPath 2>&1 | Out-String).Trim().ToLowerInvariant()
+          if ($debuggable -ne "false") {
+            throw "Release APK must have android:debuggable=false; actual value: $debuggable"
+          }
+          $appId = (& $apkanalyzer.FullName manifest application-id $apkPath 2>&1 | Out-String).Trim()
+          $versionName = (& $apkanalyzer.FullName manifest version-name $apkPath 2>&1 | Out-String).Trim()
+          $versionCode = (& $apkanalyzer.FullName manifest version-code $apkPath 2>&1 | Out-String).Trim()
+          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.6" -or $versionCode -ne "13") {
+            throw "Unexpected APK identity: applicationId=$appId versionName=$versionName versionCode=$versionCode"
+          }
+          "Full-screen intent permission declared: $fullScreenIntentPermission" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "MainActivity launchMode SingleTop: $singleTopLaunchMode" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Merged APK permissions:" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $permissionReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK debuggable: $debuggable" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK applicationId: $appId" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK versionName: $versionName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK versionCode: $versionCode" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
+          "$apkHash  $apkName" | Out-File -FilePath "APK-SHA256SUMS.txt" -Encoding ascii
+          "APK: $apkName" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $signatureReport | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload signed APK for build traceability only
+        uses: actions/upload-artifact@v6
+        with:
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.6-${{ github.sha }}
+          path: |
+            Snapmaker-U1-Monitor-IC-Android-1.1.6.apk
+            APK-SIGNATURE.txt
+            APK-SHA256SUMS.txt
+            APK-PERMISSIONS.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish verified stable 1.1.6 APK directly to GitHub Releases
+        if: github.event_name == 'workflow_dispatch' && inputs.physical_verification_confirmed == true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
+          $releaseTag = "v1.1.6"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.6.apk"
+          $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
+          if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
+            throw "Verified APK is missing; refusing to publish."
+          }
+          # Query the GitHub REST API explicitly and inspect HTTP status codes.
+          # Do not use a native gh command as a PowerShell truthy/falsy expression:
+          # its 404 error text can be treated as a non-empty (true) output value.
+          $apiHeaders = @{
+            Accept = "application/vnd.github+json"
+            Authorization = "Bearer $env:GH_TOKEN"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+
+          $releaseProbe = Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/releases/tags/$releaseTag" -Headers $apiHeaders -Method Get -SkipHttpErrorCheck -ErrorAction Stop
+          $releaseStatus = [int]$releaseProbe.StatusCode
+          if ($releaseStatus -eq 200) {
+            throw "Release $releaseTag already exists. Refusing to overwrite an existing Release or asset."
+          }
+          if ($releaseStatus -ne 404) {
+            throw "Unable to verify Release absence for $releaseTag; GitHub returned HTTP $releaseStatus."
+          }
+
+          $tagProbe = Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/git/ref/tags/$releaseTag" -Headers $apiHeaders -Method Get -SkipHttpErrorCheck -ErrorAction Stop
+          $tagStatus = [int]$tagProbe.StatusCode
+          if ($tagStatus -eq 200) {
+            throw "Tag $releaseTag already exists. Refusing to alter it."
+          }
+          if ($tagStatus -ne 404) {
+            throw "Unable to verify tag absence for $releaseTag; GitHub returned HTTP $tagStatus."
+          }
+          $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
+          $releaseNotes = @(
+            "Snapmaker U1 Monitor IC 1.1.6 — Standard Android (ARM64)"
+            ""
+            "Built from source commit: $env:GITHUB_SHA"
+            "Android versionCode: 13"
+            "APK: Snapmaker-U1-Monitor-IC-Android-1.1.6.apk"
+            ""
+            "WHAT'S INCLUDED"
+            "• LIVE PRINTER MONITOR: printer state, print progress, elapsed time, estimated remaining time and expected finish."
+            "• PRINT-START SCREEN WAKE: the app can wake the phone display and appear over the lock screen when a new print starts. Android notification and manufacturer-specific lock-screen permissions may be required."
+            "• BACKGROUND MONITORING: an Android connected-device foreground service continues printer polling while the app Activity is paused. Foreground polling resumes when the app returns; duplicate polling is avoided."
+            "• CHAMBER CAMERA: live printer snapshots in the monitor; tap the image to expand it to full screen. The full-screen view continues refreshing and returns to the monitor using the close control or Android Back."
+            "• CHAMBER LIGHT: control the Snapmaker U1 chamber light from the app."
+            "• SETTINGS HELP: manufacturer-specific guidance for notification and lock-screen permissions. The Help search fields prefill phone manufacturer/brand/model, Android version/API and app version/versionCode; both fields remain editable. One UI / HyperOS can be entered manually if not detected."
+            "• SCREEN IDLE POLICY: the existing 15-minute post-print KeepScreenOn release remains. Optional Device Admin can request an immediate lock; otherwise Android uses the phone's normal screen timeout."
+            "• MANUAL STABLE UPDATES: Settings > Check version checks stable Monitor releases only. There is no in-app RC/test update channel and no automatic background update check."
+            ""
+            "WAKE-UP SETTINGS"
+            "Allow notifications and lock-screen notifications for Snapmaker U1 Monitor IC. On Android 14 or newer, allow Full-screen notifications / Manage full-screen intents under Special app access."
+            "On Xiaomi / Redmi / POCO, check the app's Other permissions > Show on Lock screen. On Samsung Galaxy, check Special access > Full-screen alerts / Full-screen notifications and the app's lock-screen notification settings. Menu names vary by software version; use Settings > Help for exact-model search."
+            ""
+            "NETWORK AND PRIVACY"
+            "Printer status, camera snapshots and chamber-light commands communicate with the printer over the local network. The app does not use the phone camera or microphone and does not request contacts, SMS, storage or location."
+            ""
+            "The release APK is signed and validated by CI. The workflow checks the package ID, version, signing certificate, merged permissions, Android foreground-service declaration, debuggable state, APK size and SHA-256 before publishing."
+          ) -join [Environment]::NewLine
+          $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.6 — Standard Android" --notes-file release-notes.md
+          $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
+          if ($release.prerelease) { throw "GitHub stable Release is unexpectedly marked as a prerelease." }
+          $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
+          if (!$asset) { throw "APK was not attached to the GitHub Release." }
+          if ($asset.size -ne (Get-Item $apkPath).Length) { throw "Published APK size does not match the build output." }
+          if ($asset.digest -ne "sha256:$apkHash") { throw "Published APK SHA-256 does not match the build output." }
+          "Release URL: $($release.html_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK download URL: $($asset.browser_download_url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "APK SHA-256: $apkHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Create commit-pinned source archive and checksum
+        if: always()
+        shell: pwsh
+        run: |
+          $archive = "Snapmaker-U1-Monitor-IC-source-$env:GITHUB_SHA.zip"
+          git archive --format=zip --prefix="Snapmaker-U1-Monitor-IC-$env:GITHUB_SHA/" --output=$archive HEAD
+          if (!(Test-Path $archive) -or (Get-Item $archive).Length -eq 0) {
+            throw "Source archive was not created."
+          }
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -FilePath SHA256SUMS.txt -Encoding ascii
+          "Source archive: $archive" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Source commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Source SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload source archive
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Snapmaker-U1-Monitor-IC-source-${{ github.sha }}
+          path: |
+            Snapmaker-U1-Monitor-IC-source-${{ github.sha }}.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90

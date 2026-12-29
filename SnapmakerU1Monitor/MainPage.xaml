@@ -33,18 +33,98 @@
                     VerticalScrollBarVisibility="Always"
                     HorizontalScrollBarVisibility="Never">
 
-            <Grid x:Name="ResponsiveGrid"
-                  Padding="0,8,0,12"
+            <VerticalStackLayout x:Name="MonitorContentStack" Spacing="6">
+
+                <!-- Camera first: frame, status and a compact three-button row. -->
+                <Border x:Name="CameraPanel"
+                        Padding="6,5"
+                        BackgroundColor="#151515"
+                        Stroke="#333333"
+                        StrokeThickness="1">
+                    <VerticalStackLayout Spacing="4">
+                        <VerticalStackLayout x:Name="CameraContent"
+                                             IsVisible="False"
+                                             Spacing="3">
+                            <Grid x:Name="CameraImageFrame"
+                                  HeightRequest="190"
+                                  BackgroundColor="#050505"
+                                  SizeChanged="OnCameraImageFrameSizeChanged">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnCameraFullscreenTapped" />
+                                </Grid.GestureRecognizers>
+                                <Image x:Name="CameraImageA"
+                                       IsVisible="True"
+                                       ZIndex="1"
+                                       Aspect="AspectFit"
+                                       HorizontalOptions="Fill"
+                                       VerticalOptions="Fill" />
+                                <Image x:Name="CameraImageB"
+                                       IsVisible="False"
+                                       ZIndex="0"
+                                       Aspect="AspectFit"
+                                       HorizontalOptions="Fill"
+                                       VerticalOptions="Fill" />
+                            </Grid>
+
+                            <Label x:Name="CameraFullscreenHintLabel"
+                                   Text="Tap image for full screen"
+                                   TextColor="#999999"
+                                   FontSize="9"
+                                   HorizontalOptions="End" />
+
+                            <Label x:Name="CameraStatusLabel"
+                                   Text="Camera offline / waiting"
+                                   TextColor="#999999"
+                                   FontSize="10"
+                                   IsVisible="True" />
+                        </VerticalStackLayout>
+
+                        <Grid x:Name="CameraControlsGrid"
+                              ColumnDefinitions="*,*,*"
+                              ColumnSpacing="4">
+                            <Button x:Name="CameraRefreshButton"
+                                    Text="↻ REFRESH"
+                                    FontSize="10"
+                                    BackgroundColor="#292929"
+                                    TextColor="White"
+                                    Padding="2,6"
+                                    Clicked="OnCameraRefreshClicked" />
+
+                            <Button x:Name="CameraLightButton"
+                                    Grid.Column="1"
+                                    Text="💡 LIGHT"
+                                    FontSize="10"
+                                    BackgroundColor="#292929"
+                                    TextColor="White"
+                                    Padding="2,6"
+                                    Clicked="OnChamberLightClicked" />
+
+                            <Button x:Name="CameraToggleButton"
+                                    Grid.Column="2"
+                                    Text="SHOW"
+                                    FontSize="10"
+                                    FontAttributes="Bold"
+                                    BackgroundColor="#292929"
+                                    TextColor="White"
+                                    Padding="2,6"
+                                    Clicked="OnCameraToggleClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+
+                <Grid x:Name="ResponsiveGrid"
+                  Padding="0,2,0,4"
                   RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
                   ColumnDefinitions="*"
-                  RowSpacing="14"
+                  RowSpacing="6"
                   ColumnSpacing="14">
 
                 <Label x:Name="StatusLabel"
                        Grid.Row="0"
                        Text="STANDBY"
                        TextColor="#00D66B"
-                       FontSize="44"
+                       FontSize="36"
                        FontAttributes="Bold"
                        HorizontalTextAlignment="Center"
                        VerticalTextAlignment="Center" />
@@ -52,20 +132,20 @@
                 <!-- Thumbnail and filename -->
                 <Grid x:Name="JobGrid"
                       Grid.Row="1"
-                      ColumnDefinitions="100,*"
-                      ColumnSpacing="12"
+                      ColumnDefinitions="68,*"
+                      ColumnSpacing="8"
                       VerticalOptions="Center">
 
                     <Image x:Name="JobThumbnail"
-                           WidthRequest="90"
-                           HeightRequest="90"
+                           WidthRequest="58"
+                           HeightRequest="58"
                            Aspect="AspectFit" />
 
                     <Label Grid.Column="1"
                            x:Name="JobLabel"
                            Text="No active print"
                            TextColor="White"
-                           FontSize="17"
+                           FontSize="14"
                            VerticalTextAlignment="Center"
                            LineBreakMode="WordWrap" />
                 </Grid>
@@ -75,14 +155,14 @@
                              Progress="0"
                              ProgressColor="#00D66B"
                              BackgroundColor="#333333"
-                             HeightRequest="12"
+                             HeightRequest="8"
                              VerticalOptions="Center" />
 
                 <Label x:Name="ProgressLabel"
                        Grid.Row="3"
                        Text="0%"
                        TextColor="White"
-                       FontSize="26"
+                       FontSize="20"
                        HorizontalTextAlignment="Center"
                        VerticalTextAlignment="Center" />
 
@@ -90,19 +170,19 @@
                 <Grid x:Name="TimeGrid"
                       Grid.Row="4"
                       ColumnDefinitions="*,*"
-                      ColumnSpacing="10">
+                      ColumnSpacing="8">
 
                     <VerticalStackLayout Spacing="5">
                         <Label x:Name="ElapsedTitleLabel"
                                Text="ELAPSED TIME"
                                TextColor="#999999"
-                               FontSize="11"
+                               FontSize="9"
                                HorizontalTextAlignment="Center" />
 
                         <Label x:Name="ElapsedLabel"
                                Text="00:00:00"
                                TextColor="White"
-                               FontSize="20"
+                               FontSize="16"
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
 
@@ -125,23 +205,25 @@
                 <!-- Estimated finish time -->
                 <VerticalStackLayout x:Name="FinishGrid"
                                      Grid.Row="5"
-                                     Spacing="5"
-                                     Padding="0,5,0,5">
+                                     Spacing="2"
+                                     Padding="0">
 
                     <Label x:Name="FinishTitleLabel"
                            Text="ESTIMATED FINISH"
                            TextColor="#999999"
-                           FontSize="12"
+                           FontSize="10"
                            HorizontalTextAlignment="Center" />
 
                     <Label x:Name="FinishTimeLabel"
                            Text="--:--"
                            TextColor="#00BFFF"
-                           FontSize="27"
+                           FontSize="22"
                            FontAttributes="Bold"
                            HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
-            </Grid>
+
+                </Grid>
+            </VerticalStackLayout>
         </ScrollView>
 
         <!-- Footer -->
@@ -152,5 +234,36 @@
                FontSize="11"
                HorizontalTextAlignment="Center" />
 
+        <!-- In-page overlay keeps MainPage alive so live camera polling continues. -->
+        <Grid x:Name="CameraFullscreenOverlay"
+              Grid.RowSpan="3"
+              Margin="-14,-10"
+              BackgroundColor="#000000"
+              IsVisible="False"
+              ZIndex="100">
+            <Image x:Name="CameraFullscreenImage"
+                   Aspect="AspectFit"
+                   HorizontalOptions="Fill"
+                   VerticalOptions="Fill" />
+            <Label x:Name="CameraFullscreenWaitingLabel"
+                   Text="Camera offline / waiting"
+                   TextColor="#BBBBBB"
+                   FontSize="14"
+                   HorizontalOptions="Center"
+                   VerticalOptions="Center"
+                   IsVisible="False"
+                   InputTransparent="True" />
+            <Button x:Name="CameraFullscreenCloseButton"
+                    Text="✕"
+                    FontSize="22"
+                    BackgroundColor="#66000000"
+                    TextColor="White"
+                    Padding="10,4"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start"
+                    Margin="14,10"
+                    ZIndex="1"
+                    Clicked="OnCameraFullscreenCloseClicked" />
+        </Grid>
     </Grid>
 </ContentPage>
