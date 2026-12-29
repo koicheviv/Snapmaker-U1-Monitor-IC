@@ -325,9 +325,11 @@ public partial class MainPage : ContentPage
 
 #if ANDROID
             await EnsurePrintNotificationPermissionAsync();
+            StartPrinterForegroundService();
 #endif
 
-            StartUpdateLoop();
+            if (MainActivity.IsActivityResumed)
+                StartUpdateLoop();
         }
         catch (Exception ex)
         {
@@ -418,6 +420,7 @@ public partial class MainPage : ContentPage
             }
 
             StartCameraMonitoring();
+            StartUpdateLoop();
         });
     }
 
@@ -425,6 +428,11 @@ public partial class MainPage : ContentPage
     {
         _cameraActivityResumed = false;
         StopCameraMonitoring();
+
+        // The foreground service takes over printer polling while the Activity
+        // is paused. Cancel the UI-owned loop to avoid duplicate requests.
+        _updateCts?.Cancel();
+        Diagnostics.Log("UI PRINTER UPDATE LOOP PAUSE REQUESTED");
     }
 
     private void SetKeepScreenOnReleased(bool released)
@@ -576,6 +584,28 @@ public partial class MainPage : ContentPage
             Diagnostics.LogException(
                 "EnsurePrintNotificationPermissionAsync",
                 ex);
+        }
+    }
+
+    private void StartPrinterForegroundService()
+    {
+        try
+        {
+            var context = Android.App.Application.Context;
+            var intent = new Android.Content.Intent(
+                context,
+                typeof(PrinterMonitorForegroundService));
+
+            if (OperatingSystem.IsAndroidVersionAtLeast(26))
+                context.StartForegroundService(intent);
+            else
+                context.StartService(intent);
+
+            Diagnostics.Log("PRINTER FOREGROUND SERVICE START REQUESTED");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("StartPrinterForegroundService", ex);
         }
     }
 
@@ -1658,6 +1688,22 @@ public partial class MainPage : ContentPage
 #if ANDROID
             // Release both wake locks whenever monitoring stops or fails.
             _screenController?.StopMonitoring();
+
+            // Clear the completed/cancelled UI loop. If the Activity resumed
+            // while cancellation was still unwinding, restart it now.
+            if (_updateCts != null && _updateCts.Token == token)
+            {
+                _updateCts.Dispose();
+                _updateCts = null;
+                _updateTask = null;
+            }
+
+            if (MainActivity.IsActivityResumed &&
+                _startupStarted &&
+                !string.IsNullOrWhiteSpace(_printer.BaseUrl))
+            {
+                MainThread.BeginInvokeOnMainThread(StartUpdateLoop);
+            }
 #endif
             Diagnostics.Log("UPDATE LOOP STOPPED");
         }
@@ -1804,6 +1850,8 @@ public partial class MainPage : ContentPage
             string state =
                 printStats.GetProperty("state")
                     .GetString() ?? "idle";
+
+            PrinterMonitorForegroundService.ObservePrinterState(state);
 
             string filename =
                 printStats.GetProperty("filename")
