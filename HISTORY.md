@@ -453,3 +453,13 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Commit-pinned source ZIP `Snapmaker-U1-Monitor-IC-source-23544caa8ff5044f3bdec6f0a2319707ae4f03a2.zip`; 3,134,247 bytes; SHA-256 `bace564818de6dbe67176437b71a81697f442acb382b38955cb290e99907314b`. The Actions artifact page contains this ZIP and `SHA256SUMS.txt`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52554470854/artifacts/18158514616.
 - Public README on `master` updated in documentation commit `aee06b203924578ecd6337963c5a83fc15086e24` with the stable 1.1.5 download link, features, setup and permission guidance.
 - User-confirmed hardware results remain: print-start wake/lock-screen display on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14; chamber light works. New Help exact-model search, camera full-screen view and post-print idle policy still require user's physical confirmation.
+
+
+## 2026-12-29 — Prepare stable Monitor 1.1.6 candidate
+
+- User explicitly requested the next stable release to be **1.1.6** (not an RC and not a relabelled 1.1.5 APK).
+- Verified live repository `koicheviv/Snapmaker-U1-Monitor-IC`, branch `feature/u1-foreground-monitor-service-rc2`, starting HEAD `96f03752dfb46249a0d1696103de2d55d9c4d083`. Compared against stable 1.1.5 source commit `23544caa8ff5044f3bdec6f0a2319707ae4f03a2`: branch was one documentation-only commit ahead; app source was identical to stable 1.1.5. Latest stable Release is `v1.1.5`, prerelease=false, APK SHA-256 `8d5365c178680386607bbd451df743bb00fac5bd696ede8b5a6dcc1ba50b8b9b`.
+- Candidate source commit `afee867ad85d982098123a68a0ff5c4a4546f5e5`: Help now prepopulates editable manufacturer/brand/model and Android release/API plus app version/versionCode. Search includes these values in the Google query. It does not send them to Snapmaker or another backend. One UI / HyperOS is not reliably exposed by the supported public API; users can enter it manually.
+- Candidate app version set to `1.1.6`, Android versionCode `13`; package ID and signing certificate are preserved.
+- The 1.1.6 workflow is changed so push builds cannot publish a stable release. Publication requires a manual workflow dispatch with `physical_verification_confirmed=true`; this protects the existing physical-test gate. Existing releases/tags/assets are never overwritten; the publisher refuses an existing `v1.1.6` tag or Release.
+- CI/build result, APK/source archive hashes and final release URL are pending. Do not claim a Release exists until verified. Physical checks still pending for Help search, full-screen camera and 15-minute post-print behavior.

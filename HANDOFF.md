@@ -3,10 +3,11 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable: **1.1.5** / Android `versionCode=12`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5.
+- Latest stable: **1.1.5** / Android `versionCode=12` (published; unchanged): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5.
 - Preserve all earlier Releases/assets: stable `v1.1.0`, RC1–RC4 (`v1.1.4-rc.1` through `v1.1.4-rc.4`), and stable `v1.1.5`. RC4 remains an archived test prerelease; it is not the latest stable.
 - Stable APK: `Snapmaker-U1-Monitor-IC-Android-1.1.5.apk`; 21,910,242 bytes; SHA-256 `8d5365c178680386607bbd451df743bb00fac5bd696ede8b5a6dcc1ba50b8b9b`.
 - Stable 1.1.5 includes Settings Help with manufacturer-specific troubleshooting and exact-model web search; tap-to-expand live camera; chamber light; print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
+- 1.1.6 candidate is being prepared on `feature/u1-foreground-monitor-service-rc2`: Help pre-fills editable manufacturer/brand/model, Android release/API, app version and Android versionCode; Search includes them only in the Google query. It does not send them to Snapmaker or a backend. One UI / HyperOS version is not reliably exposed by the supported public API and remains user-editable.
 - Release `v1.1.5` is published as a normal stable Release (`prerelease=false`), built from source commit `23544caa8ff5044f3bdec6f0a2319707ae4f03a2`.
 - Preserve package ID `com.companyname.snapmakeru1monitor` and signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose or commit them.
@@ -34,6 +35,11 @@
 - Print-start wake and app display on the lock screen confirmed by the user on Xiaomi 12 (Android 15), Xiaomi 14 (Android 17), Samsung Galaxy S26 Ultra (Android 17) and Xiaomi 11T Pro (Android 14).
 - User confirmed the chamber-light button works.
 - Do not claim the new full-screen camera overlay or 15-minute post-print behavior has passed until the user tests them on the printer/phones.
+
+## 1.1.6 candidate and release gate
+- Candidate version: **1.1.6** / Android `versionCode=13`; source commit `afee867ad85d982098123a68a0ff5c4a4546f5e5` (Help auto-fill + version/workflow updates).
+- CI must build and upload traceability artifacts. Stable publication is guarded behind a manual workflow dispatch with `physical_verification_confirmed=true`; never set this until the user confirms required physical checks.
+- Release workflow validates version `1.1.6` / code `13`, package ID, signing certificate, permissions, service declaration, debuggable state and asset SHA/size; it refuses existing tag/release `v1.1.6`.
 
 ## Remaining hardware follow-up after stable 1.1.5
 - Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
