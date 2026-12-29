@@ -166,21 +166,25 @@ public sealed class PrinterMonitorForegroundService : Service
     {
         Diagnostics.Log("BACKGROUND PRINTER MONITOR LOOP STARTED");
 
-        while (!token.IsCancellationRequested)
+        try
         {
-            // MainPage performs the normal status request while visible. This
-            // service takes over only after Android pauses the Activity.
-            if (!MainActivity.IsActivityResumed)
-                await PollPrinterInBackgroundAsync(token);
-
-            try
+            while (!token.IsCancellationRequested)
             {
+                // MainPage performs the normal status request while visible. This
+                // service takes over only after Android pauses the Activity.
+                if (!MainActivity.IsActivityResumed)
+                    await PollPrinterInBackgroundAsync(token);
+
                 await Task.Delay(TimeSpan.FromSeconds(3), token);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                break;
-            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Expected when Android destroys the service.
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("Background printer monitor loop", ex);
         }
 
         Diagnostics.Log("BACKGROUND PRINTER MONITOR LOOP STOPPED");
