@@ -383,3 +383,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - No APK was built, signed or published. No RC2 tag or Release asset was created. Source archive for workflow commit 9a3739677510071108b0f5ae312bb456a5ef5db8 was uploaded as Actions artifact ID 18136957120.
 - Corrected both root causes in source commit 2d32fe30716ee21220e02b30587743acd03df670: explicitly qualify System.OperationCanceledException and Android.App.Application.Context.
 - Handoff documentation commit: 886392e3cbefae9a9c7f6be807a1778edd4a4439. Next step: trigger and verify a fresh CI run for the corrected source; do not reuse the failed run as build evidence.
+
+
+## 2026-12-29 — RC2 manifest assertion failure and correction
+
+- Workflow run `52503926319` on workflow commit `fbdf1c5e500d4845c7390ea9ca04fadecfc4002d` passed all 22 deterministic tests, Android restore and the ARM64 zero-warning build. Signing and APK generation reached manifest validation.
+- The publish step failed at the custom manifest assertion: `Connected-device foreground monitor service is missing from the merged APK manifest.` The assertion looked for the literal CLR class name `PrinterMonitorForegroundService` in `aapt dump xmltree`; this did not match the generated manifest representation.
+- No APK artifact, public APK Release asset or RC2 tag was created. Commit-pinned source archive artifact ID `18138156616` was uploaded; run URL: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52503926319.
+- Service source explicitly declares Android name `com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService`, `Exported=false`, and `ForegroundServiceType=connectedDevice` via `[Service]`.
+- Corrective workflow commit `e255a5d0cff1900443db319f8862048da1715f39` now checks the fully qualified Android service name and the connectedDevice bit separately and prints the manifest tree on failure. A fresh full CI run must verify the assertion before any release.
