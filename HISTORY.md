@@ -374,3 +374,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Follow-up source commit `217c7056feb9dacdae75a33622f6bac8b096caeb` made that notification helper static and application-context based so the service's state-transition handler can invoke it safely. It respects the existing LG notification exclusion and checks Android 13+ `POST_NOTIFICATIONS` permission before notifying.
 - Workflow commit `9a3739677510071108b0f5ae312bb456a5ef5db8` documents the background print alert in the RC2 Release notes.
 - Current application source commit: `217c7056feb9dacdae75a33622f6bac8b096caeb`. Current workflow commit: `9a3739677510071108b0f5ae312bb456a5ef5db8`. Verify CI for the final workflow/source state before creating or reporting RC2.
+
+## 2026-12-29 — RC2 first CI compile failure and correction
+
+- Workflow run 52502528974 checked out workflow commit 9a3739677510071108b0f5ae312bb456a5ef5db8, including app source commit 217c7056feb9dacdae75a33622f6bac8b096caeb.
+- Android workload installation, signing-secret/keystore validation, and all 22 deterministic tests passed. Android restore passed.
+- ARM64 build failed with six compiler diagnostics from two root causes in PrinterMonitorForegroundService.cs: OperationCanceledException was ambiguous between Android and System namespaces at lines 223 and 271; Application.Context resolved to the inherited instance property Service.Application at lines 320 and 404.
+- No APK was built, signed or published. No RC2 tag or Release asset was created. Source archive for workflow commit 9a3739677510071108b0f5ae312bb456a5ef5db8 was uploaded as Actions artifact ID 18136957120.
+- Corrected both root causes in source commit 2d32fe30716ee21220e02b30587743acd03df670: explicitly qualify System.OperationCanceledException and Android.App.Application.Context.
+- Handoff documentation commit: 886392e3cbefae9a9c7f6be807a1778edd4a4439. Next step: trigger and verify a fresh CI run for the corrected source; do not reuse the failed run as build evidence.
