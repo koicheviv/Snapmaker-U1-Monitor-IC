@@ -1,5 +1,5 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
-# RC4 adds Settings Help, live full-screen camera and removes the in-app RC updater
+# Stable 1.1.5 release: Help, live full-screen camera and stable-only updater
 
 on:
   push:
@@ -109,7 +109,7 @@ jobs:
             throw "Expected exactly one *-Signed.apk in $publishDir, found $($signedApks.Count)."
           }
 
-          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.4.apk"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.5.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           Copy-Item $signedApks[0].FullName $apkPath -Force
 
@@ -212,7 +212,7 @@ jobs:
           $appId = (& $apkanalyzer.FullName manifest application-id $apkPath 2>&1 | Out-String).Trim()
           $versionName = (& $apkanalyzer.FullName manifest version-name $apkPath 2>&1 | Out-String).Trim()
           $versionCode = (& $apkanalyzer.FullName manifest version-code $apkPath 2>&1 | Out-String).Trim()
-          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.4" -or $versionCode -ne "11") {
+          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.5" -or $versionCode -ne "12") {
             throw "Unexpected APK identity: applicationId=$appId versionName=$versionName versionCode=$versionCode"
           }
           "Full-screen intent permission declared: $fullScreenIntentPermission" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
@@ -232,23 +232,23 @@ jobs:
       - name: Upload signed APK for build traceability only
         uses: actions/upload-artifact@v6
         with:
-          name: Snapmaker-U1-Monitor-IC-Android-1.1.4-${{ github.sha }}
+          name: Snapmaker-U1-Monitor-IC-Android-1.1.5-${{ github.sha }}
           path: |
-            Snapmaker-U1-Monitor-IC-Android-1.1.4.apk
+            Snapmaker-U1-Monitor-IC-Android-1.1.5.apk
             APK-SIGNATURE.txt
             APK-SHA256SUMS.txt
             APK-PERMISSIONS.txt
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish verified 1.1.4-rc.4 test APK directly to GitHub Releases
+      - name: Publish verified stable 1.1.5 APK directly to GitHub Releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
-          $releaseTag = "v1.1.4-rc.4"
-          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.4.apk"
+          $releaseTag = "v1.1.5"
+          $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.5.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
             throw "Verified APK is missing; refusing to publish."
@@ -281,33 +281,35 @@ jobs:
           }
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           $releaseNotes = @(
-            "Snapmaker U1 Monitor IC 1.1.4-rc.4 — Standard Android (ARM64) — TEST PRERELEASE"
+            "Snapmaker U1 Monitor IC 1.1.5 — Standard Android (ARM64)"
             ""
             "Built from source commit: $env:GITHUB_SHA"
-            "Android versionCode: 11"
+            "Android versionCode: 12"
+            "APK: Snapmaker-U1-Monitor-IC-Android-1.1.5.apk"
             ""
-            "WHAT'S NEW"
-            "• LIVE CAMERA FULL SCREEN: tap the chamber-camera image to expand it over the monitor screen. The image continues updating from the printer while the overlay is open; use the close button or Android Back to return. The camera remains subject to the existing foreground-only and 15-minute idle rules."
-            "• SETTINGS HELP: a new Help / Troubleshooting section explains the permissions needed for print-start wake-up, includes Xiaomi / Redmi / POCO and Samsung guidance, and lets the user search the web using the exact phone model plus Android / One UI / HyperOS version."
-            "• REMOVED THE IN-APP RC UPDATE CHECK: Settings keeps the normal manual Check version action for stable releases only. The app no longer offers or searches test prereleases."
+            "WHAT'S INCLUDED"
+            "• LIVE PRINTER MONITOR: printer state, print progress, elapsed time, estimated remaining time and expected finish."
+            "• PRINT-START SCREEN WAKE: the app can wake the phone display and appear over the lock screen when a new print starts. Android notification and manufacturer-specific lock-screen permissions may be required."
+            "• BACKGROUND MONITORING: an Android connected-device foreground service continues printer polling while the app Activity is paused. Foreground polling resumes when the app returns; duplicate polling is avoided."
+            "• CHAMBER CAMERA: live printer snapshots in the monitor; tap the image to expand it to full screen. The full-screen view continues refreshing and returns to the monitor using the close control or Android Back."
+            "• CHAMBER LIGHT: control the Snapmaker U1 chamber light from the app."
+            "• SETTINGS HELP: manufacturer-specific guidance for notification and lock-screen permissions, including Xiaomi / Redmi / POCO and Samsung. Enter the exact phone model and Android / One UI / HyperOS version to search for device-specific instructions."
+            "• SCREEN IDLE POLICY: the existing 15-minute post-print KeepScreenOn release remains. Optional Device Admin can request an immediate lock; otherwise Android uses the phone's normal screen timeout."
+            "• MANUAL STABLE UPDATES: Settings > Check version checks stable Monitor releases only. There is no in-app RC/test update channel and no automatic background update check."
             ""
-            "PRINT WAKE-UP TROUBLESHOOTING"
-            "If the screen does not wake or the app does not appear over the lock screen, first allow Snapmaker U1 Monitor IC notifications and lock-screen notifications."
-            "On Android 14 or newer, check Settings > Apps > Special app access > Full-screen notifications / Manage full-screen intents and allow Snapmaker U1 Monitor IC. Search Settings for 'full screen' if the name differs."
-            "On Xiaomi / Redmi / POCO, check Settings > Privacy protection > Other permissions > Snapmaker U1 Monitor IC > Show on Lock screen > Allow. Some versions place Other permissions under Apps > Manage apps."
-            "On Samsung Galaxy, open Settings > Apps > More options (three dots) > Special access and look for Full-screen alerts / Full-screen notifications. Also check the app's Notifications page and lock-screen notifications."
-            "Menu names and paths differ between phone models, regions, Android versions, One UI and HyperOS. Do not change unrelated permissions. In Help, enter the exact phone model and software version and search the web for that device's current instructions."
+            "WAKE-UP SETTINGS"
+            "Allow notifications and lock-screen notifications for Snapmaker U1 Monitor IC. On Android 14 or newer, allow Full-screen notifications / Manage full-screen intents under Special app access."
+            "On Xiaomi / Redmi / POCO, check the app's Other permissions > Show on Lock screen. On Samsung Galaxy, check Special access > Full-screen alerts / Full-screen notifications and the app's lock-screen notification settings. Menu names vary by software version; use Settings > Help for exact-model search."
             ""
-            "EXISTING MONITOR BEHAVIOUR"
-            "The connectedDevice foreground service, background-only polling while MainActivity is paused, 3-second foreground printer polling, print-start full-screen notification path, notification fallback, ShowWhenLocked / TurnScreenOn handling and 15-minute post-print screen policy are preserved."
-            "The chamber-camera snapshot refresh remains 1.5 seconds and its camera.start_monitor WebSocket heartbeat remains 10 seconds while the camera panel is expanded and the app is foregrounded. Chamber-light G-code, Device Admin screen lock, updater SHA-256 / package / version validation and >24-hour time formatting remain intact."
+            "NETWORK AND PRIVACY"
+            "Printer status, camera snapshots and chamber-light commands communicate with the printer over the local network. The app does not use the phone camera or microphone and does not request contacts, SMS, storage or location."
             ""
-            "TEST PRERELEASE only. The user has confirmed print-start screen wake and lock-screen app display on Xiaomi 12 (Android 15), Xiaomi 14 (Android 17), Samsung Galaxy S26 Ultra (Android 17) and Xiaomi 11T Pro (Android 14), and confirmed the chamber-light button works. The new Help and full-screen camera features still require direct testing before stable publication."
+            "The release APK is signed and validated by CI. The workflow checks the package ID, version, signing certificate, merged permissions, Android foreground-service declaration, debuggable state, APK size and SHA-256 before publishing."
           ) -join [Environment]::NewLine
           $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
-          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.4-rc.4 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.5 — Standard Android" --notes-file release-notes.md
           $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
-          if (!$release.prerelease) { throw "GitHub test Release is not marked as a prerelease." }
+          if ($release.prerelease) { throw "GitHub stable Release is unexpectedly marked as a prerelease." }
           $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1
           if (!$asset) { throw "APK was not attached to the GitHub Release." }
           if ($asset.size -ne (Get-Item $apkPath).Length) { throw "Published APK size does not match the build output." }

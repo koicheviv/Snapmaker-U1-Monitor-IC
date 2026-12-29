@@ -423,3 +423,20 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - User-confirmed RC3 physical result: print-start wake and lock-screen Monitor display worked on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14. The user also confirmed the chamber-light control works.
 - RC4 Help, fullscreen camera, 15-minute post-print policy and other regressions remain to be tested on hardware. Stable 1.1.4 is still blocked.
 - Build/release evidence, final source commit, APK SHA-256, source ZIP SHA-256 and artifact URLs will be appended after the RC4 CI run is verified.
+
+## 2026-12-29 — RC4 automated build and test prerelease retained
+
+- Commit `e5e579d0ef944a30f557ed9d6082f8ca9aad49da` added Settings Help, the live full-screen camera overlay and removed the in-app RC updater option.
+- GitHub Actions run #55 / ID `52550627406` completed SUCCESS. All 22 deterministic regression tests passed; Android ARM64 Release build passed with warnings as errors; APK signing and certificate verification passed; required merged-manifest checks passed.
+- RC4 test prerelease remains archived at https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.4-rc.4. APK asset `Snapmaker-U1-Monitor-IC-Android-1.1.4.apk`, 21,910,242 bytes, SHA-256 `2e4802cc220740053f20c301c2306818bd45e58735fab2c8ef671a92b56933a3`.
+- Source Actions artifact: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52550627406/artifacts/18157951104; ZIP SHA-256 `af8ccb5af489ef8da0531c4d15ba12b0ce9b157c50e1ffa03f829ba1193eda20`.
+- APK traceability artifact ID `18157172559`.
+- User confirmed print-start wake/lock-screen display on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14, and confirmed chamber light control works. Help page and full-screen camera remain to be physically checked.
+
+## 2026-12-29 — Stable 1.1.5 publication requested
+
+- User explicitly corrected the target: publish **stable Release `v1.1.5`**, not another RC. Keep every earlier stable/test Release, tag and asset unchanged.
+- App display version `1.1.5`; Android versionCode `12`; stable APK filename `Snapmaker-U1-Monitor-IC-Android-1.1.5.apk`.
+- Build workflow is changed to create a normal GitHub Release, not a prerelease: no `--prerelease`, and the workflow fails if GitHub reports `prerelease=true`.
+- Release contents: print monitor and background service; print-start screen wake; camera full-screen view; chamber-light control; Settings Help with phone-specific troubleshooting; stable-only manual updater.
+- Do not claim physical verification of the new Help page or full-screen camera until the user confirms it. Record CI verification and actual APK/source-archive digests after publication.

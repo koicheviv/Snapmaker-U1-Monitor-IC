@@ -3,11 +3,11 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable remains **1.1.0** / Android `versionCode=2`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0.
+- Latest stable before this build: **1.1.0** / Android `versionCode=2`. New stable target: **1.1.5** / Android `versionCode=12`, tag `v1.1.5`.
 - Preserve all prior Releases and assets: stable `v1.1.0`, test RC1 `v1.1.4-rc.1`, RC2 `v1.1.4-rc.2`, and RC3 `v1.1.4-rc.3`. RC3 APK SHA-256: `0aac60e84a6311ea2f9a8f9191c60b83c3c24fd1d1504084f8a5667dc3fa4e4d`.
-- **Current candidate: `v1.1.4-rc.4`**, app `1.1.4`, Android `versionCode=11`. New Release tag must be checked and published only by the validated workflow; do not overwrite any existing tag or asset.
-- RC4 adds Settings Help with manufacturer-specific troubleshooting and a model/version-specific web search; a tap-to-expand live camera overlay; removes the in-app RC update option while preserving the manual stable-only Check version action.
-- RC4 is a TEST prerelease. Do not publish stable 1.1.4 until remaining physical verification is confirmed by the user.
+- RC4 (`v1.1.4-rc.4`, Android code 11) is preserved as an archived test prerelease. The next publication is the requested stable `v1.1.5` / Android code 12.
+- Stable 1.1.5 includes Settings Help with manufacturer-specific troubleshooting and exact-model web search; tap-to-expand live camera; chamber light; print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
+- User explicitly requested stable Release `v1.1.5`. RC4 and all earlier Releases/assets remain immutable; `v1.1.5` must be a normal Release (`prerelease=false`).
 - Preserve package ID `com.companyname.snapmakeru1monitor` and signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose or commit them.
 - Build target is signed Standard Android ARM64 only; .NET MAUI `net10.0-android`. CI must run deterministic tests, build/publish with warnings as errors, and verify signature, identity, version, merged permissions, service type, `debuggable=false`, APK SHA-256 and Release asset digest.
@@ -36,8 +36,8 @@
 - Do not claim the new full-screen camera overlay or 15-minute post-print behavior has passed until the user tests them on the printer/phones.
 
 ## Remaining verification before stable 1.1.4
-- Test RC4's Help page and its exact-model search button.
+- Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.
 - Verify 15-minute KeepScreenOn release/latch, camera stop/resume at idle, and chamber-light operation remain unchanged.
-- Stable 1.1.4 remains blocked until the user confirms the remaining physical tests.
+- Stable `v1.1.5` is published only after CI confirms the signed APK and Release asset; record hardware follow-up results separately.

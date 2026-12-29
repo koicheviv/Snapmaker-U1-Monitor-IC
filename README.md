@@ -1,46 +1,63 @@
 # Snapmaker U1 Monitor IC — Android
 
-A lightweight Android companion for monitoring a **Snapmaker U1** over your local network. It keeps printer status visible, follows print progress, and adds quick access to the U1 chamber camera and light.
+An independent Android companion for **Snapmaker U1** owners. Monitor the printer over your local network, see live print progress, wake the phone display when a print starts, view the chamber camera full screen and control the chamber light.
 
-> **Independent community project.** This is not an official Snapmaker application and is not affiliated with Snapmaker.
+> This is an independent community project. It is not an official Snapmaker application and is not affiliated with Snapmaker.
 
 ## Download
 
-- **Latest stable release:** [Snapmaker U1 Monitor IC v1.1.0](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0)
-- **Current test build:** [Snapmaker U1 Monitor IC v1.1.2-rc.5 — TEST](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.5) (Android versionCode 6)
-- **Previous test build:** [Snapmaker U1 Monitor IC v1.1.2-rc.4 — TEST](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.2-rc.4) (Android versionCode 5)
-- **All releases and test builds:** [GitHub Releases](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
+**Latest stable release: [Snapmaker U1 Monitor IC v1.1.5](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5)**
 
-Test prereleases are clearly marked **TEST**. They are intended for validation and should not be confused with stable releases.
+[Download the Android APK](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.5/Snapmaker-U1-Monitor-IC-Android-1.1.5.apk)
 
-## What it does
+[All releases and archived test builds](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
 
-- Connects to the Snapmaker U1 over the local network.
-- Displays printer state and print progress, including elapsed time and estimated remaining time.
-- Detects print starts, wakes the phone screen, and keeps it awake while the printer is working.
-- Can automatically lock the phone 15 minutes after printing finishes or when the app detects an idle printer state. Android Device Administrator permission must be enabled by the user.
-- Displays live snapshots from the U1 chamber camera in a collapsible panel.
-- Provides manual camera refresh and a chamber-light ON/OFF control.
-- Stops camera polling when the camera panel is closed or the app moves to the background, independently of printer-status monitoring.
-- Includes a manual version check in Settings. Stable checks look only for stable Monitor releases. Test builds may also provide a separate manual RC check.
+## Features
+
+- Live printer state, print progress, elapsed time, remaining time and estimated finish.
+- Screen wake when a new print begins, with lock-screen display support where Android and the phone manufacturer allow it.
+- Background printer monitoring through an Android connected-device foreground service.
+- 15-minute post-print idle policy that releases the app's KeepScreenOn request; optional Device Admin can request an immediate lock.
+- Stock Snapmaker U1 chamber-camera snapshots with a tap-to-open full-screen live view.
+- Manual camera refresh and chamber-light ON/OFF control.
+- Settings Help with manufacturer-specific troubleshooting and web search using the exact phone model and Android / One UI / HyperOS version.
+- Manual **Check version** in Settings checks stable Monitor releases only. There is no in-app RC update channel and no automatic background update check.
+
+## First-time setup
+
+1. Connect the phone and Snapmaker U1 to the same local network.
+2. Open the app and enter the printer IP address. The default Moonraker port is `7125`.
+3. Allow app notifications. On Android 14 and newer, also allow **Full-screen notifications** for the app under Android's Special app access, if available.
+4. To let the app appear on the lock screen, enable the relevant manufacturer permission:
+   - **Xiaomi / Redmi / POCO:** App info → Other permissions → **Show on Lock screen** → Allow. Depending on HyperOS/MIUI version, this may be under Settings → Apps → Manage apps or Privacy protection.
+   - **Samsung Galaxy:** Settings → Apps → Special access → **Full-screen alerts / Full-screen notifications**. Also allow the app's notifications on the lock screen.
+5. The Settings → Help section contains these steps and a search for the exact phone model and software version. Menu names vary between Android, One UI and HyperOS versions.
+
+## Screen behavior
+
+When a new print starts, the app requests that Android wake the display and show the monitor. Manufacturer restrictions and Android notification permissions may affect whether it can appear above the lock screen.
+
+During printing, the app maintains its screen-on request. After printing ends, the existing 15-minute idle policy releases that request. When optional Device Admin Auto-Lock is enabled, the app may request an immediate lock; otherwise the phone uses its normal Android screen timeout. Android may require the device PIN, password or pattern after an immediate lock.
+
+## Camera and chamber light
+
+The camera panel displays snapshots from the printer's built-in chamber camera. It does **not** use the phone camera. Tap the image to open the full-screen view; camera frames continue to refresh while the app is in the foreground. Camera polling stops when the camera panel is hidden or the app moves to the background.
+
+The chamber-light control sends the existing Snapmaker U1 chamber-light command over the local network.
 
 ## Network, permissions and privacy
 
-Printer monitoring and camera access use the **local network** connection to the U1. The app displays the printer's camera feed; it does **not** use the phone camera.
+Printer status, camera snapshots and chamber-light commands communicate with the printer over the local network. The app does not use the phone camera or microphone and does not request contacts, SMS, storage or location access.
 
-The app uses the Android permissions required for network communication, screen/wake behavior and (on Android 13+) print-start notifications. It does not request access to the phone camera, microphone, contacts, SMS, storage or location.
-
-Automatic screen locking is optional. To use it, enable **Screen Auto-Lock (Device Admin)** in the app's Settings and approve Android's Force lock administrator permission. Android may require the device PIN, pattern or password after the screen is locked.
-
-The version check is manual and is started only from Settings. It checks GitHub Releases and verifies the APK's published size, SHA-256 fingerprint, package identity and version before offering the official download. The app does not silently install updates.
+Android notification, wake-lock and foreground-service permissions are used for their respective features. The app does not silently install updates. A version check runs only when the user explicitly selects **Check version** in Settings; it checks stable Monitor releases and validates the official APK's size, SHA-256, package identity and version before offering the download.
 
 ## Compatibility
 
-The current Standard Android package is built for **ARM64 Android devices**. The project targets Android API 21 or later, but actual compatibility also depends on the device's CPU architecture and Android implementation.
+The published Standard Android APK is built for **ARM64 Android devices**. The project targets Android API 21 or later; actual behavior also depends on the device manufacturer and Android implementation.
 
 ## Feedback
 
-Suggestions, bug reports and test results from other Snapmaker U1 owners are welcome. Please include the app version, Android version and relevant screenshots or diagnostic logs when reporting a problem.
+For a bug report, include the app version, phone model, Android / One UI / HyperOS version and relevant screenshots or diagnostic logs.
 
 **Repository:** https://github.com/koicheviv/Snapmaker-U1-Monitor-IC  
 **Releases:** https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases
