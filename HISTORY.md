@@ -334,3 +334,31 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 ## 2026-12-28 — Isolate screen-wake CI from the older queued Android build
 - The screen-wake workflow concurrency group now has a `screen-wake` suffix. This lets the current 1.1.4-rc.1 candidate build run independently while the older run `52191180411` completes its previous workflow snapshot.
 - The build outputs, app version, package ID and signing identity are unchanged by this workflow-only adjustment. No old Release/tag/asset is touched.
+
+## 2026-12-29 — Connected-device foreground monitor service (RC2 candidate)
+
+- Created isolated working branch `feature/u1-foreground-monitor-service-rc2` from the verified RC1 source commit `ecec43f4d13570be91e4b7b24b900f5d929d93eb`. Existing `v1.1.4-rc.1` tag and APK remain untouched.
+- Candidate app version remains `1.1.4`; Android versionCode incremented from 8 to 9. Intended new prerelease is `v1.1.4-rc.2`; no stable release is authorized.
+- Added `PrinterMonitorForegroundService.cs`: Android `connectedDevice` foreground service, ongoing low-importance notification with tap-to-open PendingIntent, `START_STICKY`, Partial WakeLock, Wi-Fi lock, and 3-second background-only printer polling while `MainActivity` is paused. The service records request duration and exception type/message. It detects a non-printing to printing/paused transition and requests a short display wake; if a live MainActivity exists, it applies the existing ShowWhenLocked/TurnScreenOn/KeepScreenOn window flags.
+- MainPage cancels its own status polling loop on Activity pause and restarts it on resume, leaving the foreground service as the background poller. Camera snapshot and WebSocket loops retain their existing foreground-only lifecycle.
+- Manifest adds only the service permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `CHANGE_WIFI_STATE`, in addition to existing permissions. No location, Nearby Wi-Fi, camera, media, storage or FullScreenIntent permission was added. The service declares `connectedDevice`; code uses the explicit 3-argument `StartForeground` overload on API 29+.
+- MainPage foreground polling now records request start/end and elapsed milliseconds. The service state is persisted in MAUI Preferences so a background poll can detect a print transition after the Activity pauses or the service process is recreated.
+- Source commits on the RC2 branch:
+  - `7b87db8f7047457811f2ed6c431fab1b6887c574` — add foreground monitor service.
+  - `aa9fe724fe4fe2a57459a64dbe8b9cbb86c49189` — add JSON parsing import.
+  - `8ae65a36fe080cc3e20560ab2ead853e399fba68` — route service wake requests through MainActivity.
+  - `f081994eb72861f39afb4869f1c3a86233ba8574` — declare foreground-service permissions.
+  - `d7485435ffae38e983f7ceb738d758d9950617b1` — hand off paused polling from MainPage to service.
+  - `f1c602dd343c1536881d37af8b62a3c6228f1891` — import connected-device foreground service enum.
+  - `e9022099e5577007733c1fe13ffa282e5fdf8e88` — guard Android-only service bridge.
+  - `bee8a4e5340439910941e6faddadf1f764b69ea4` — use Android Wi-Fi lock mode enum.
+  - `00bb6fd211892928126b27bd313047c02419b695` — increment Android versionCode to 9.
+  - `20615497b868e979d004427e313fb027c643847c` — prepare RC2 workflow and Release checks.
+  - `d662f0cae9d6edf4ebde0d0877829ee2e19d455d` — guard UI polling and add request timing diagnostics.
+  - `93ce00043f1df158184fdf3d864056964df0583e` — handle service monitor cancellation.
+  - `cc6fbb8af71da3bbc8b32f8747af724bf833e44a` — validate connectedDevice manifest type and supersede stale CI runs.
+  - `98ab11d700eca5b27fbccac7851edf40d4aaad91` — specify connectedDevice type in StartForeground and add notification tap-to-open.
+- Current branch head at this handoff update: application source commit `98ab11d700eca5b27fbccac7851edf40d4aaad91`; handoff documentation is updated separately after the source commits.
+- CI run `52502110939` was observed building commit `cc6fbb8af71da3bbc8b32f8747af724bf833e44a`; it does not include the later `98ab11d` service adjustment. Earlier queued run `52502009951` was cancelled before build/publish. Verify the newest run for the final source commit before claiming build success or an RC2 APK.
+- Source archive, APK, signature, manifest and release asset digests are pending successful CI. No RC2 Release is confirmed at this entry.
+- Physical verification is pending on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14. Do not publish stable 1.1.4 until the user confirms real-device and printer tests.
