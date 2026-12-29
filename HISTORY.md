@@ -367,3 +367,10 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 
 - Follow-up source commit `64aa6eb825ecb368728883baf5b3e8523c98a2f4` keeps the initial printer update-loop start guarded for Android while preserving the original non-Android startup path. This avoids referencing the Android-only MainActivity type from iOS/Mac Catalyst/Windows builds.
 - The active handoff now identifies `64aa6eb825ecb368728883baf5b3e8523c98a2f4` as the current application source commit. Build verification must include this exact commit; the earlier run `52502171529` was started for `98ab11d700eca5b27fbccac7851edf40d4aaad91` and is not sufficient evidence for the final source.
+
+## 2026-12-29 — Preserve print-start notification during background monitoring
+
+- Source commit `69e44ca887fa6ac1177a825b16db195cff7b4e87` added a dedicated high-importance notification channel and a background print-start notification, preserving the existing user alert when MainPage polling is paused.
+- Follow-up source commit `217c7056feb9dacdae75a33622f6bac8b096caeb` made that notification helper static and application-context based so the service's state-transition handler can invoke it safely. It respects the existing LG notification exclusion and checks Android 13+ `POST_NOTIFICATIONS` permission before notifying.
+- Workflow commit `9a3739677510071108b0f5ae312bb456a5ef5db8` documents the background print alert in the RC2 Release notes.
+- Current application source commit: `217c7056feb9dacdae75a33622f6bac8b096caeb`. Current workflow commit: `9a3739677510071108b0f5ae312bb456a5ef5db8`. Verify CI for the final workflow/source state before creating or reporting RC2.
