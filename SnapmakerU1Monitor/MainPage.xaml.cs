@@ -1851,7 +1851,9 @@ public partial class MainPage : ContentPage
                 printStats.GetProperty("state")
                     .GetString() ?? "idle";
 
+#if ANDROID
             PrinterMonitorForegroundService.ObservePrinterState(state);
+#endif
 
             string filename =
                 printStats.GetProperty("filename")
