@@ -49,6 +49,9 @@
                                   HeightRequest="190"
                                   BackgroundColor="#050505"
                                   SizeChanged="OnCameraImageFrameSizeChanged">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnCameraFullscreenTapped" />
+                                </Grid.GestureRecognizers>
                                 <Image x:Name="CameraImageA"
                                        IsVisible="True"
                                        ZIndex="1"
@@ -62,6 +65,12 @@
                                        HorizontalOptions="Fill"
                                        VerticalOptions="Fill" />
                             </Grid>
+
+                            <Label x:Name="CameraFullscreenHintLabel"
+                                   Text="Tap image for full screen"
+                                   TextColor="#999999"
+                                   FontSize="9"
+                                   HorizontalOptions="End" />
 
                             <Label x:Name="CameraStatusLabel"
                                    Text="Camera offline / waiting"
@@ -225,5 +234,36 @@
                FontSize="11"
                HorizontalTextAlignment="Center" />
 
+        <!-- In-page overlay keeps MainPage alive so live camera polling continues. -->
+        <Grid x:Name="CameraFullscreenOverlay"
+              Grid.RowSpan="3"
+              Margin="-14,-10"
+              BackgroundColor="#000000"
+              IsVisible="False"
+              ZIndex="100">
+            <Image x:Name="CameraFullscreenImage"
+                   Aspect="AspectFit"
+                   HorizontalOptions="Fill"
+                   VerticalOptions="Fill" />
+            <Label x:Name="CameraFullscreenWaitingLabel"
+                   Text="Camera offline / waiting"
+                   TextColor="#BBBBBB"
+                   FontSize="14"
+                   HorizontalOptions="Center"
+                   VerticalOptions="Center"
+                   IsVisible="False"
+                   InputTransparent="True" />
+            <Button x:Name="CameraFullscreenCloseButton"
+                    Text="✕"
+                    FontSize="22"
+                    BackgroundColor="#66000000"
+                    TextColor="White"
+                    Padding="10,4"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start"
+                    Margin="14,10"
+                    ZIndex="1"
+                    Clicked="OnCameraFullscreenCloseClicked" />
+        </Grid>
     </Grid>
 </ContentPage>

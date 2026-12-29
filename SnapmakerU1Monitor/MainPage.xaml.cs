@@ -832,6 +832,8 @@ public partial class MainPage : ContentPage
         CameraToggleButton.Text = CameraToggleText();
         CameraStatusLabel.Text = T("camera_waiting");
         CameraRefreshButton.Text = T("camera_refresh");
+        CameraFullscreenHintLabel.Text = T("camera_fullscreen_hint");
+        CameraFullscreenWaitingLabel.Text = T("camera_waiting");
         CameraLightButton.Text = _chamberLightOn.HasValue
             ? (_chamberLightOn.Value ? T("camera_light_on") : T("camera_light_off"))
             : T("camera_light");
@@ -945,7 +947,7 @@ public partial class MainPage : ContentPage
         return value.Length == 64 && value.All(Uri.IsHexDigit);
     }
 
-    private async Task<OfficialMonitorRelease> GetLatestOfficialMonitorReleaseAsync(bool includePrereleases = false)
+    private async Task<OfficialMonitorRelease> GetLatestOfficialMonitorReleaseAsync()
     {
         using HttpClient client = CreateMonitorUpdateHttpClient();
         using HttpResponseMessage response = await client.GetAsync(MonitorReleaseApiUrl);
@@ -956,14 +958,13 @@ public partial class MainPage : ContentPage
         if (document.RootElement.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GitHub returned an unexpected Releases response.");
 
-        // This repository also contains Spool Loader releases. Select only releases
-        // that contain the Standard Android Monitor APK. The regular check is stable-only;
-        // the separate, explicitly manual test check may include prereleases.
+        // This repository also contains Spool Loader releases. Select only stable releases
+        // that contain the Standard Android Monitor APK; test prereleases are never offered here.
         foreach (JsonElement release in document.RootElement.EnumerateArray())
         {
             bool isDraft = JsonBoolean(release, "draft", true);
             bool isPrerelease = JsonBoolean(release, "prerelease", false);
-            if (isDraft || (isPrerelease && !includePrereleases))
+            if (isDraft || isPrerelease)
                 continue;
 
             if (!release.TryGetProperty("assets", out JsonElement assets) ||
@@ -1021,9 +1022,7 @@ public partial class MainPage : ContentPage
         }
 
         throw new InvalidDataException(
-            includePrereleases
-                ? "No published Snapmaker U1 Monitor Standard Android test APK was found in GitHub Releases."
-                : "No published stable Snapmaker U1 Monitor Standard Android APK was found in GitHub Releases.");
+            "No published stable Snapmaker U1 Monitor Standard Android APK was found in GitHub Releases.");
     }
 
     private static OfficialMonitorApkInfo GetInstalledMonitorApkInfo()
@@ -1186,7 +1185,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task CheckOfficialMonitorReleaseAsync(bool includePrereleases = false)
+    private async Task CheckOfficialMonitorReleaseAsync()
     {
         if (_versionCheckInProgress)
             return;
@@ -1196,24 +1195,20 @@ public partial class MainPage : ContentPage
         {
             Android.Widget.Toast.MakeText(
                 Android.App.Application.Context,
-                includePrereleases
-                    ? "Checking official Monitor test release…"
-                    : "Checking official Monitor stable release…",
+                "Checking official Monitor release…",
                 Android.Widget.ToastLength.Short)?.Show();
 
             OfficialMonitorApkInfo installed = await Task.Run(GetInstalledMonitorApkInfo);
             string installedSha = await Task.Run(() =>
                 GetOrCreateInstalledMonitorApkSha256(installed.VersionName, installed.VersionCode));
 
-            OfficialMonitorRelease release = await GetLatestOfficialMonitorReleaseAsync(includePrereleases);
+            OfficialMonitorRelease release = await GetLatestOfficialMonitorReleaseAsync();
 
             if (installedSha.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 await DisplayAlertAsync(
                     "Snapmaker U1 Monitor IC",
-                    includePrereleases
-                        ? "The installed APK SHA-256 matches the published test release."
-                        : "The installed APK SHA-256 matches the official stable release."
+                    "The installed APK SHA-256 matches the official stable release."
                     + Environment.NewLine + "Installed version: " + installed.VersionName
                     + " (" + installed.VersionCode + ")"
                     + Environment.NewLine + Environment.NewLine + "You are up to date.",
@@ -1227,9 +1222,7 @@ public partial class MainPage : ContentPage
             if (available.VersionCode > installed.VersionCode)
             {
                 bool download = await DisplayAlertAsync(
-                    includePrereleases
-                        ? "Monitor test update available"
-                        : "Monitor update available",
+                    "Monitor update available",
                     "Installed: " + installed.VersionName + " (" + installed.VersionCode + ")"
                     + Environment.NewLine + "Available: " + available.VersionName + " (" + available.VersionCode + ")"
                     + Environment.NewLine + "Release: " + release.TagName
@@ -1249,11 +1242,11 @@ public partial class MainPage : ContentPage
             {
                 string message = available.VersionCode == installed.VersionCode
                     ? "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
-                        + Environment.NewLine + (includePrereleases ? "Latest test release: " : "Latest stable release: ") + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
                         + Environment.NewLine + Environment.NewLine
                         + "No newer version is available. The installed and published APK fingerprints differ."
                     : "Installed version: " + installed.VersionName + " (" + installed.VersionCode + ")"
-                        + Environment.NewLine + (includePrereleases ? "Latest test release: " : "Latest stable release: ") + available.VersionName + " (" + available.VersionCode + ")"
+                        + Environment.NewLine + "Latest stable release: " + available.VersionName + " (" + available.VersionCode + ")"
                         + Environment.NewLine + Environment.NewLine
                         + "The installed version is newer. A downgrade will not be offered.";
 
@@ -1275,7 +1268,7 @@ public partial class MainPage : ContentPage
         }
     }
 #else
-    private Task CheckOfficialMonitorReleaseAsync(bool includePrereleases = false)
+    private Task CheckOfficialMonitorReleaseAsync()
     {
         return DisplayAlertAsync(
             "Version check",
@@ -1391,7 +1384,7 @@ public partial class MainPage : ContentPage
         try
         {
             const string checkVersionOption = "Check version";
-            const string checkTestVersionOption = "Check test version (RC)";
+            const string helpOption = "Help / Troubleshooting";
             const string enableScreenAutoLockOption = "Enable Device Admin Auto-Lock";
             const string screenAutoLockEnabledOption = "Device Admin Auto-Lock: Enabled";
             string fullScreenNotificationOption = GetFullScreenNotificationSettingLabel();
@@ -1411,7 +1404,7 @@ public partial class MainPage : ContentPage
                 "Close",
                 null,
                 checkVersionOption,
-                checkTestVersionOption,
+                helpOption,
                 fullScreenNotificationOption,
                 fullScreenNotificationAccessOption,
                 screenAutoLockOption,
@@ -1423,9 +1416,9 @@ public partial class MainPage : ContentPage
             {
                 await CheckOfficialMonitorReleaseAsync();
             }
-            else if (action == checkTestVersionOption)
+            else if (action == helpOption)
             {
-                await CheckOfficialMonitorReleaseAsync(includePrereleases: true);
+                await Navigation.PushModalAsync(new HelpPage());
             }
             else if (action == fullScreenNotificationOption)
             {
@@ -1582,6 +1575,49 @@ public partial class MainPage : ContentPage
             CameraImageFrame.HeightRequest = targetHeight;
     }
 
+    private void OnCameraFullscreenTapped(object? sender, TappedEventArgs e)
+    {
+        if (!_cameraPanelExpanded)
+            return;
+
+        ImageSource? currentImage = _cameraImageAIsVisible
+            ? CameraImageA.Source
+            : CameraImageB.Source;
+
+        CameraFullscreenImage.Source = currentImage;
+        CameraFullscreenWaitingLabel.IsVisible = currentImage == null;
+        CameraFullscreenOverlay.IsVisible = true;
+
+        Diagnostics.Log("CHAMBER CAMERA FULL-SCREEN VIEW OPENED");
+    }
+
+    private void OnCameraFullscreenCloseClicked(object? sender, EventArgs e)
+    {
+        CloseCameraFullscreen();
+    }
+
+    private void CloseCameraFullscreen()
+    {
+        if (!CameraFullscreenOverlay.IsVisible)
+            return;
+
+        CameraFullscreenOverlay.IsVisible = false;
+        CameraFullscreenImage.Source = null;
+        CameraFullscreenWaitingLabel.IsVisible = false;
+        Diagnostics.Log("CHAMBER CAMERA FULL-SCREEN VIEW CLOSED");
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (CameraFullscreenOverlay.IsVisible)
+        {
+            CloseCameraFullscreen();
+            return true;
+        }
+
+        return base.OnBackButtonPressed();
+    }
+
     private async void OnCameraRefreshClicked(
         object? sender,
         EventArgs e)
@@ -1708,6 +1744,13 @@ public partial class MainPage : ContentPage
                 // Show the new frame first; the old frame remains behind it.
                 nextImage.IsVisible = true;
                 _cameraImageAIsVisible = ReferenceEquals(nextImage, CameraImageA);
+
+                // Mirror each completed frame into the overlay while it is open.
+                if (CameraFullscreenOverlay.IsVisible)
+                {
+                    CameraFullscreenImage.Source = nextImage.Source;
+                    CameraFullscreenWaitingLabel.IsVisible = false;
+                }
             });
 
             // Complete the swap even if monitoring is cancelled during this render interval.

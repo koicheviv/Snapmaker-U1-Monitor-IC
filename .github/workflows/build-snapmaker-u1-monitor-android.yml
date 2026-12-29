@@ -1,5 +1,5 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
-# RC3 full-screen print wake validation; MainPage retains ownership of the 15-minute screen-release policy
+# RC4 adds Settings Help, live full-screen camera and removes the in-app RC updater
 
 on:
   push:
@@ -212,7 +212,7 @@ jobs:
           $appId = (& $apkanalyzer.FullName manifest application-id $apkPath 2>&1 | Out-String).Trim()
           $versionName = (& $apkanalyzer.FullName manifest version-name $apkPath 2>&1 | Out-String).Trim()
           $versionCode = (& $apkanalyzer.FullName manifest version-code $apkPath 2>&1 | Out-String).Trim()
-          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.4" -or $versionCode -ne "10") {
+          if ($appId -ne "com.companyname.snapmakeru1monitor" -or $versionName -ne "1.1.4" -or $versionCode -ne "11") {
             throw "Unexpected APK identity: applicationId=$appId versionName=$versionName versionCode=$versionCode"
           }
           "Full-screen intent permission declared: $fullScreenIntentPermission" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
@@ -241,13 +241,13 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish verified 1.1.4-rc.3 test APK directly to GitHub Releases
+      - name: Publish verified 1.1.4-rc.4 test APK directly to GitHub Releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "koicheviv/Snapmaker-U1-Monitor-IC"
-          $releaseTag = "v1.1.4-rc.3"
+          $releaseTag = "v1.1.4-rc.4"
           $apkName = "Snapmaker-U1-Monitor-IC-Android-1.1.4.apk"
           $apkPath = Join-Path $env:GITHUB_WORKSPACE $apkName
           if (!(Test-Path $apkPath) -or (Get-Item $apkPath).Length -eq 0) {
@@ -281,22 +281,31 @@ jobs:
           }
           $apkHash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
           $releaseNotes = @(
-            "Snapmaker U1 Monitor IC 1.1.4-rc.3 — Standard Android (ARM64) — TEST PRERELEASE"
+            "Snapmaker U1 Monitor IC 1.1.4-rc.4 — Standard Android (ARM64) — TEST PRERELEASE"
             ""
             "Built from source commit: $env:GITHUB_SHA"
-            "Android versionCode: 10"
+            "Android versionCode: 11"
             ""
-            "This test build adds an Android connectedDevice foreground service with an ongoing low-importance notification, START_STICKY restart behavior, CPU and Wi-Fi locks, and background-only printer polling while MainActivity is paused. The foreground UI polling loop is cancelled on pause and resumes when the Activity returns."
-            "A new printing/paused transition posts a high-importance print notification with a MainActivity PendingIntent and an optional Full-Screen Intent, using wake_for_print=true and NewTask/SingleTop/ClearTop flags. Full-screen print wake can be disabled from the app Settings; Android 14+ users can separately grant Full-screen notifications access. The app checks CanUseFullScreenIntent() and falls back to a normal high-importance notification when special access is not granted."
-            "MainActivity handles OnCreate, OnNewIntent and OnResume, reuses its SingleTop instance, applies ShowWhenLocked/TurnScreenOn and KeepScreenOn while a print is active, and leaves the existing 15-minute post-print idle screen policy intact."
-            "Settings > Check version continues to search stable Monitor APK releases only. The separate, explicitly manual Check test version (RC) action searches Monitor prereleases. The manual RC update channel remains available separately for future test builds."
-            "The existing camera.start_monitor WebSocket heartbeat, chamber-light G-code, Device Admin screen lock with the 15-minute idle timer, 3-second foreground printer polling, and >24-hour duration formatting are preserved. Camera monitoring remains foreground-only."
-            "The updater validates the official GitHub APK size, SHA-256, package identity and version before offering the download."
+            "WHAT'S NEW"
+            "• LIVE CAMERA FULL SCREEN: tap the chamber-camera image to expand it over the monitor screen. The image continues updating from the printer while the overlay is open; use the close button or Android Back to return. The camera remains subject to the existing foreground-only and 15-minute idle rules."
+            "• SETTINGS HELP: a new Help / Troubleshooting section explains the permissions needed for print-start wake-up, includes Xiaomi / Redmi / POCO and Samsung guidance, and lets the user search the web using the exact phone model plus Android / One UI / HyperOS version."
+            "• REMOVED THE IN-APP RC UPDATE CHECK: Settings keeps the normal manual Check version action for stable releases only. The app no longer offers or searches test prereleases."
             ""
-            "TEST PRERELEASE only. Automated regression tests and signed-APK checks must pass. Real-device verification on a physical Snapmaker U1 and Android phone is still required before any stable Release."
+            "PRINT WAKE-UP TROUBLESHOOTING"
+            "If the screen does not wake or the app does not appear over the lock screen, first allow Snapmaker U1 Monitor IC notifications and lock-screen notifications."
+            "On Android 14 or newer, check Settings > Apps > Special app access > Full-screen notifications / Manage full-screen intents and allow Snapmaker U1 Monitor IC. Search Settings for 'full screen' if the name differs."
+            "On Xiaomi / Redmi / POCO, check Settings > Privacy protection > Other permissions > Snapmaker U1 Monitor IC > Show on Lock screen > Allow. Some versions place Other permissions under Apps > Manage apps."
+            "On Samsung Galaxy, open Settings > Apps > More options (three dots) > Special access and look for Full-screen alerts / Full-screen notifications. Also check the app's Notifications page and lock-screen notifications."
+            "Menu names and paths differ between phone models, regions, Android versions, One UI and HyperOS. Do not change unrelated permissions. In Help, enter the exact phone model and software version and search the web for that device's current instructions."
+            ""
+            "EXISTING MONITOR BEHAVIOUR"
+            "The connectedDevice foreground service, background-only polling while MainActivity is paused, 3-second foreground printer polling, print-start full-screen notification path, notification fallback, ShowWhenLocked / TurnScreenOn handling and 15-minute post-print screen policy are preserved."
+            "The chamber-camera snapshot refresh remains 1.5 seconds and its camera.start_monitor WebSocket heartbeat remains 10 seconds while the camera panel is expanded and the app is foregrounded. Chamber-light G-code, Device Admin screen lock, updater SHA-256 / package / version validation and >24-hour time formatting remain intact."
+            ""
+            "TEST PRERELEASE only. The user has confirmed print-start screen wake and lock-screen app display on Xiaomi 12 (Android 15), Xiaomi 14 (Android 17), Samsung Galaxy S26 Ultra (Android 17) and Xiaomi 11T Pro (Android 14), and confirmed the chamber-light button works. The new Help and full-screen camera features still require direct testing before stable publication."
           ) -join [Environment]::NewLine
           $releaseNotes | Set-Content -Path "release-notes.md" -Encoding utf8
-          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.4-rc.3 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
+          gh release create $releaseTag $apkPath --repo $repo --target $env:GITHUB_SHA --title "Snapmaker U1 Monitor IC v1.1.4-rc.4 — Standard Android (TEST)" --notes-file release-notes.md --prerelease
           $release = gh api "repos/$repo/releases/tags/$releaseTag" | ConvertFrom-Json
           if (!$release.prerelease) { throw "GitHub test Release is not marked as a prerelease." }
           $asset = @($release.assets | Where-Object { $_.name -eq $apkName }) | Select-Object -First 1

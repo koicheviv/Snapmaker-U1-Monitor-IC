@@ -412,3 +412,14 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - APK traceability artifact ID `18143754987`; artifact page: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52520781908/artifacts/18143754987. It contains the APK and signature/SHA-256/permissions reports.
 - Commit-pinned source archive `Snapmaker-U1-Monitor-IC-source-3a5ec1116d8568801ed0bc6c4c7ca334d0b77289.zip`; 3,128,964 bytes; SHA-256 `08936ccc10b11cb8714308789a38d17ab549f2ea75740669bbf6e40cd1f5a73c`. Source Actions artifact ID `18145626067`; page: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52520781908/artifacts/18145626067.
 - RC1, RC2 and stable `v1.1.0` Releases/tags/assets remain unchanged. RC3 is a TEST prerelease only. Real-device verification of Full-Screen Intent, wake behavior, foreground/background polling, 15-minute screen policy, camera and chamber light remains pending on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14. Do not publish stable 1.1.4 until the user confirms these tests.
+
+
+## 2026-12-29 — RC4 candidate: Settings Help, live camera full screen and RC updater removal
+
+- Candidate app version: 1.1.4 / Android versionCode 11; intended unique test tag `v1.1.4-rc.4`. RC3 and all prior releases/assets remain immutable.
+- Added Settings > Help / Troubleshooting. It explains notification and full-screen access, Xiaomi/Redmi/POCO Show on Lock screen, Samsung special access and lock-screen notification checks, and why labels vary by phone/software version. Users can enter their exact device model and Android / One UI / HyperOS version to open a model-specific web search.
+- The separate in-app **Check test version (RC)** option and prerelease lookup path are removed. The normal manual **Check version** action remains stable-only; no automatic or background update checks are added.
+- Added tap-to-expand camera full-screen overlay on MainPage. It mirrors the live A/B image-buffer swaps and stays on the same page so the foreground camera snapshot and heartbeat loops continue. Close button and Android Back return to the monitor. Existing 1500 ms snapshot and 10-second heartbeat cadence are unchanged.
+- User-confirmed RC3 physical result: print-start wake and lock-screen Monitor display worked on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14. The user also confirmed the chamber-light control works.
+- RC4 Help, fullscreen camera, 15-minute post-print policy and other regressions remain to be tested on hardware. Stable 1.1.4 is still blocked.
+- Build/release evidence, final source commit, APK SHA-256, source ZIP SHA-256 and artifact URLs will be appended after the RC4 CI run is verified.
