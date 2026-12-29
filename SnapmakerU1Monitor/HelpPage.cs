@@ -1,4 +1,7 @@
 using Microsoft.Maui.ApplicationModel;
+#if ANDROID
+using AndroidBuild = Android.OS.Build;
+#endif
 
 namespace SnapmakerU1Monitor;
 
@@ -32,6 +35,23 @@ public sealed class HelpPage : ContentPage
             ClearButtonVisibility = ClearButtonVisibility.WhileEditing,
             ReturnType = ReturnType.Search
         };
+
+#if ANDROID
+        // Prefill device and app details. Both fields remain editable by the user.
+        _modelEntry.Text = string.Join(" ", new[]
+        {
+            AndroidBuild.Manufacturer,
+            AndroidBuild.Brand,
+            AndroidBuild.Model
+        }.Where(value => !string.IsNullOrWhiteSpace(value))
+         .Distinct(StringComparer.OrdinalIgnoreCase));
+
+        _softwareVersionEntry.Text = string.Join(" | ", new[]
+        {
+            $"Android {AndroidBuild.VERSION.Release} (API {(int)AndroidBuild.VERSION.SdkInt})",
+            $"App {AppInfo.Current.VersionString} (versionCode {AppInfo.Current.BuildString})"
+        });
+#endif
 
         var content = new VerticalStackLayout
         {
@@ -106,7 +126,12 @@ public sealed class HelpPage : ContentPage
         }
 
         string softwareVersion = _softwareVersionEntry.Text?.Trim() ?? "";
-        string query = $"{model} {softwareVersion} Android full-screen notifications Show on Lock screen app permission settings";
+        string query = string.Join(" ", new[]
+        {
+            model,
+            softwareVersion,
+            "Android full-screen notifications Show on Lock screen app permission settings"
+        }.Where(value => !string.IsNullOrWhiteSpace(value)));
         string url = "https://www.google.com/search?q=" + Uri.EscapeDataString(query);
 
         await Launcher.OpenAsync(new Uri(url));
