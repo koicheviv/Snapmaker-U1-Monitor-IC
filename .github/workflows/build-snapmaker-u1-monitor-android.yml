@@ -1,5 +1,5 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
-# RC3 full-screen print wake validation run
+# RC3 full-screen print wake validation; MainPage retains ownership of the 15-minute screen-release policy
 
 on:
   push:
