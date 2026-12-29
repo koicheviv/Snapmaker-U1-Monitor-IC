@@ -5,7 +5,7 @@
 ## Current release state
 - Latest confirmed stable: **1.1.0**, Android `versionCode=2`; Release https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.0.
 - Previous screen-wake test: **v1.1.4-rc.1**, app 1.1.4 / code 8, source `ecec43f4d13570be91e4b7b24b900f5d929d93eb`. Preserve its tag and APK: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.4-rc.1
-- Current foreground-service candidate: app **1.1.4 / code 9**, intended test tag **v1.1.4-rc.2**. Working branch: `feature/u1-foreground-monitor-service-rc2`. Application source commit before handoff documentation: `98ab11d700eca5b27fbccac7851edf40d4aaad91`. Build/Release must be verified before reporting an APK as available.
+- Current foreground-service candidate: app **1.1.4 / code 9**, intended test tag **v1.1.4-rc.2**. Working branch: `feature/u1-foreground-monitor-service-rc2`. Application source commit before handoff documentation: `64aa6eb825ecb368728883baf5b3e8523c98a2f4`. Build/Release must be verified before reporting an APK as available.
 - Never overwrite any existing Release, tag, APK or source archive. Do not publish stable 1.1.4 until physical printer/phone tests pass.
 
 ## Build, signing and release procedure
