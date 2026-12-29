@@ -1,4 +1,5 @@
 name: Build Snapmaker U1 Monitor IC (Standard Android)
+# RC2 compile-fix validation run
 
 on:
   push:
