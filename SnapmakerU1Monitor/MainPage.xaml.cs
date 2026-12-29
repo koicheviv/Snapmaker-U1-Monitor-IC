@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -343,6 +344,9 @@ public partial class MainPage : ContentPage
 
     private void StartUpdateLoop()
     {
+        if (string.IsNullOrWhiteSpace(_printer.BaseUrl))
+            return;
+
         if (_updateTask != null && !_updateTask.IsCompleted)
             return;
 
@@ -1824,10 +1828,19 @@ public partial class MainPage : ContentPage
 
         _isBusy = true;
 
+        var requestTimer = Stopwatch.StartNew();
+
         try
         {
+            Diagnostics.Log("FOREGROUND PRINTER POLL STARTED");
+
             using JsonDocument doc =
                 await _printer.GetPrinterStatusAsync(token);
+
+            requestTimer.Stop();
+            Diagnostics.Log(
+                "FOREGROUND PRINTER POLL OK; ELAPSED_MS=" +
+                requestTimer.ElapsedMilliseconds);
 
             token.ThrowIfCancellationRequested();
 
@@ -2377,6 +2390,14 @@ public partial class MainPage : ContentPage
         }
         finally
         {
+            if (requestTimer.IsRunning)
+            {
+                requestTimer.Stop();
+                Diagnostics.Log(
+                    "FOREGROUND PRINTER POLL ENDED; ELAPSED_MS=" +
+                    requestTimer.ElapsedMilliseconds);
+            }
+
             _isBusy = false;
         }
     }
