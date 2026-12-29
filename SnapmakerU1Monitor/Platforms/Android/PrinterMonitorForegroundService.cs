@@ -121,7 +121,7 @@ public sealed class PrinterMonitorForegroundService : Service
 
             var wifi = GetSystemService(WifiService) as WifiManager;
             _wifiLock = wifi?.CreateWifiLock(
-                WifiMode.Full,
+                Android.Net.WifiMode.Full,
                 "SnapmakerU1Monitor:ServiceWifi");
             if (_wifiLock != null && !_wifiLock.IsHeld)
                 _wifiLock.Acquire();
