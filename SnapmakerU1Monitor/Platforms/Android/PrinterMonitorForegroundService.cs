@@ -313,10 +313,12 @@ public sealed class PrinterMonitorForegroundService : Service
         state.Equals("printing", StringComparison.OrdinalIgnoreCase) ||
         state.Equals("paused", StringComparison.OrdinalIgnoreCase);
 
-    private void ShowPrintStartedNotification(string filename)
+    private static void ShowPrintStartedNotification(string filename)
     {
         try
         {
+            Context context = Application.Context;
+
             if (IsLgDevice())
             {
                 Diagnostics.Log("BACKGROUND PRINT NOTIFICATION SKIPPED - LG DEVICE");
@@ -324,13 +326,13 @@ public sealed class PrinterMonitorForegroundService : Service
             }
 
             if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
-                CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Android.Content.PM.Permission.Granted)
+                context.CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Android.Content.PM.Permission.Granted)
             {
                 Diagnostics.Log("BACKGROUND PRINT NOTIFICATION SKIPPED - POST_NOTIFICATIONS NOT GRANTED");
                 return;
             }
 
-            var manager = GetSystemService(NotificationService) as NotificationManager;
+            var manager = context.GetSystemService(Context.NotificationService) as NotificationManager;
             if (manager == null)
                 return;
 
@@ -339,8 +341,8 @@ public sealed class PrinterMonitorForegroundService : Service
                 : $"Print started: {filename}";
 
             var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
-                ? new Notification.Builder(this, PrintChannelId)
-                : new Notification.Builder(this);
+                ? new Notification.Builder(context, PrintChannelId)
+                : new Notification.Builder(context);
 
             builder
                 .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
@@ -357,8 +359,8 @@ public sealed class PrinterMonitorForegroundService : Service
                 builder.SetDefaults(NotificationDefaults.Vibrate);
             }
 
-            Intent? launchIntent = PackageManager?.GetLaunchIntentForPackage(
-                PackageName ?? string.Empty);
+            Intent? launchIntent = context.PackageManager?.GetLaunchIntentForPackage(
+                context.PackageName ?? string.Empty);
             if (launchIntent != null)
             {
                 launchIntent.SetFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
@@ -367,7 +369,7 @@ public sealed class PrinterMonitorForegroundService : Service
                     pendingFlags |= PendingIntentFlags.Immutable;
 
                 PendingIntent? pendingIntent = PendingIntent.GetActivity(
-                    this,
+                    context,
                     PrintNotificationId,
                     launchIntent,
                     pendingFlags);
