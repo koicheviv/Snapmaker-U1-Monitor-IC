@@ -362,3 +362,8 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - CI run `52502110939` was observed building commit `cc6fbb8af71da3bbc8b32f8747af724bf833e44a`; it does not include the later `98ab11d` service adjustment. Earlier queued run `52502009951` was cancelled before build/publish. Verify the newest run for the final source commit before claiming build success or an RC2 APK.
 - Source archive, APK, signature, manifest and release asset digests are pending successful CI. No RC2 Release is confirmed at this entry.
 - Physical verification is pending on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14. Do not publish stable 1.1.4 until the user confirms real-device and printer tests.
+
+## 2026-12-29 — RC2 source follow-up
+
+- Follow-up source commit `64aa6eb825ecb368728883baf5b3e8523c98a2f4` keeps the initial printer update-loop start guarded for Android while preserving the original non-Android startup path. This avoids referencing the Android-only MainActivity type from iOS/Mac Catalyst/Windows builds.
+- The active handoff now identifies `64aa6eb825ecb368728883baf5b3e8523c98a2f4` as the current application source commit. Build verification must include this exact commit; the earlier run `52502171529` was started for `98ab11d700eca5b27fbccac7851edf40d4aaad91` and is not sufficient evidence for the final source.
