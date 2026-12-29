@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Android.App;
 using Android.Content;
+using Android.Content.PM;
 using Android.Net.Wifi;
 using Android.OS;
 using Microsoft.Maui.Storage;
