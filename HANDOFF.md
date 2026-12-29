@@ -3,15 +3,15 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable before this build: **1.1.0** / Android `versionCode=2`. New stable target: **1.1.5** / Android `versionCode=12`, tag `v1.1.5`.
-- Preserve all prior Releases and assets: stable `v1.1.0`, test RC1 `v1.1.4-rc.1`, RC2 `v1.1.4-rc.2`, and RC3 `v1.1.4-rc.3`. RC3 APK SHA-256: `0aac60e84a6311ea2f9a8f9191c60b83c3c24fd1d1504084f8a5667dc3fa4e4d`.
-- RC4 (`v1.1.4-rc.4`, Android code 11) is preserved as an archived test prerelease. The next publication is the requested stable `v1.1.5` / Android code 12.
+- Latest stable: **1.1.5** / Android `versionCode=12`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5.
+- Preserve all earlier Releases/assets: stable `v1.1.0`, RC1–RC4 (`v1.1.4-rc.1` through `v1.1.4-rc.4`), and stable `v1.1.5`. RC4 remains an archived test prerelease; it is not the latest stable.
+- Stable APK: `Snapmaker-U1-Monitor-IC-Android-1.1.5.apk`; 21,910,242 bytes; SHA-256 `8d5365c178680386607bbd451df743bb00fac5bd696ede8b5a6dcc1ba50b8b9b`.
 - Stable 1.1.5 includes Settings Help with manufacturer-specific troubleshooting and exact-model web search; tap-to-expand live camera; chamber light; print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
-- User explicitly requested stable Release `v1.1.5`. RC4 and all earlier Releases/assets remain immutable; `v1.1.5` must be a normal Release (`prerelease=false`).
+- Release `v1.1.5` is published as a normal stable Release (`prerelease=false`), built from source commit `23544caa8ff5044f3bdec6f0a2319707ae4f03a2`.
 - Preserve package ID `com.companyname.snapmakeru1monitor` and signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose or commit them.
 - Build target is signed Standard Android ARM64 only; .NET MAUI `net10.0-android`. CI must run deterministic tests, build/publish with warnings as errors, and verify signature, identity, version, merged permissions, service type, `debuggable=false`, APK SHA-256 and Release asset digest.
-- Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
+- Source archive for 1.1.5: `Snapmaker-U1-Monitor-IC-source-23544caa8ff5044f3bdec6f0a2319707ae4f03a2.zip`; 3,134,247 bytes; SHA-256 `bace564818de6dbe67176437b71a81697f442acb382b38955cb290e99907314b`; Actions artifact ID `18158514616`. APK traceability artifact ID `18158759017`. Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
 
 ## Mandatory pre-CI gate — protect GitHub Actions usage
 - Before any push triggering Android CI, read the complete current HANDOFF.md and HISTORY.md; verify repository/branch/HEAD; review the complete diff and every changed file from beginning to end.
@@ -35,9 +35,9 @@
 - User confirmed the chamber-light button works.
 - Do not claim the new full-screen camera overlay or 15-minute post-print behavior has passed until the user tests them on the printer/phones.
 
-## Remaining verification before stable 1.1.4
+## Remaining hardware follow-up after stable 1.1.5
 - Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.
 - Verify 15-minute KeepScreenOn release/latch, camera stop/resume at idle, and chamber-light operation remain unchanged.
-- Stable `v1.1.5` is published only after CI confirms the signed APK and Release asset; record hardware follow-up results separately.
+- GitHub Actions run #56 / ID `52554470854` completed SUCCESS: 22 deterministic tests passed; ARM64 build succeeded with warnings as errors; APK signing and asset SHA/size checks passed. Package ID `com.companyname.snapmakeru1monitor`; Android code `12`; signer SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.

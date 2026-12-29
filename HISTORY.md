@@ -440,3 +440,16 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Build workflow is changed to create a normal GitHub Release, not a prerelease: no `--prerelease`, and the workflow fails if GitHub reports `prerelease=true`.
 - Release contents: print monitor and background service; print-start screen wake; camera full-screen view; chamber-light control; Settings Help with phone-specific troubleshooting; stable-only manual updater.
 - Do not claim physical verification of the new Help page or full-screen camera until the user confirms it. Record CI verification and actual APK/source-archive digests after publication.
+
+## 2026-12-29 — Stable Snapmaker U1 Monitor IC 1.1.5 published
+
+- User's explicit target was stable Release `v1.1.5`, not another RC. Published a normal GitHub Release with `prerelease=false`; all earlier Releases/tags/assets remain unchanged.
+- Source commit: `23544caa8ff5044f3bdec6f0a2319707ae4f03a2`. App display version `1.1.5`; Android versionCode `12`; package ID `com.companyname.snapmakeru1monitor`.
+- GitHub Actions run #56 / ID `52554470854` completed SUCCESS. Workload installation, signing-secret validation, all 22 deterministic regression tests, Android restore, ARM64 Release build with warnings as errors, signed APK publish, Release creation, asset verification and source archive upload all passed.
+- Stable Release: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5.
+- APK asset `Snapmaker-U1-Monitor-IC-Android-1.1.5.apk`; 21,910,242 bytes; SHA-256 `8d5365c178680386607bbd451df743bb00fac5bd696ede8b5a6dcc1ba50b8b9b`; direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.5/Snapmaker-U1-Monitor-IC-Android-1.1.5.apk.
+- APK signature verified with v1, v2 and v3; certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`, unchanged from previous versions. CI verified package/version and required merged permissions/service declarations.
+- APK traceability artifact ID `18158759017`; source archive artifact ID `18158514616`.
+- Commit-pinned source ZIP `Snapmaker-U1-Monitor-IC-source-23544caa8ff5044f3bdec6f0a2319707ae4f03a2.zip`; 3,134,247 bytes; SHA-256 `bace564818de6dbe67176437b71a81697f442acb382b38955cb290e99907314b`. The Actions artifact page contains this ZIP and `SHA256SUMS.txt`: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52554470854/artifacts/18158514616.
+- Public README on `master` updated in documentation commit `aee06b203924578ecd6337963c5a83fc15086e24` with the stable 1.1.5 download link, features, setup and permission guidance.
+- User-confirmed hardware results remain: print-start wake/lock-screen display on Xiaomi 12 Android 15, Xiaomi 14 Android 17, Samsung Galaxy S26 Ultra Android 17 and Xiaomi 11T Pro Android 14; chamber light works. New Help exact-model search, camera full-screen view and post-print idle policy still require user's physical confirmation.
