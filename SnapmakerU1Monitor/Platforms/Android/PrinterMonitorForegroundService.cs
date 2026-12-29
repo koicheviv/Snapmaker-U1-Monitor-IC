@@ -340,41 +340,52 @@ public sealed class PrinterMonitorForegroundService : Service
                 ? "A new print has started."
                 : $"Print started: {filename}";
 
-            var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
-                ? new Notification.Builder(context, PrintChannelId)
-                : new Notification.Builder(context);
-
-            builder
+            var builder = new AndroidX.Core.App.NotificationCompat.Builder(
+                    context,
+                    PrintChannelId)
                 .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
                 .SetContentTitle("Snapmaker U1 Monitor IC")
                 .SetContentText(text)
-                .SetStyle(new Notification.BigTextStyle().BigText(text))
+                .SetStyle(new AndroidX.Core.App.NotificationCompat.BigTextStyle().BigText(text))
                 .SetAutoCancel(true)
-                .SetCategory(Notification.CategoryEvent)
-                .SetVisibility(NotificationVisibility.Public);
+                .SetCategory(AndroidX.Core.App.NotificationCompat.CategoryEvent)
+                .SetVisibility(AndroidX.Core.App.NotificationCompat.VisibilityPublic)
+                .SetPriority((int)AndroidX.Core.App.NotificationCompat.PriorityHigh);
 
-            if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            Intent launchIntent = new Intent(context, typeof(MainActivity));
+            launchIntent.SetFlags(
+                ActivityFlags.NewTask |
+                ActivityFlags.SingleTop |
+                ActivityFlags.ClearTop);
+            launchIntent.PutExtra("wake_for_print", true);
+
+            PendingIntentFlags pendingFlags = PendingIntentFlags.UpdateCurrent;
+            if (OperatingSystem.IsAndroidVersionAtLeast(23))
+                pendingFlags |= PendingIntentFlags.Immutable;
+
+            PendingIntent? pendingIntent = PendingIntent.GetActivity(
+                context,
+                PrintNotificationId,
+                launchIntent,
+                pendingFlags);
+
+            if (pendingIntent != null)
             {
-                builder.SetPriority((int)NotificationPriority.High);
-                builder.SetDefaults(NotificationDefaults.Vibrate);
-            }
+                builder.SetContentIntent(pendingIntent);
 
-            Intent? launchIntent = context.PackageManager?.GetLaunchIntentForPackage(
-                context.PackageName ?? string.Empty);
-            if (launchIntent != null)
-            {
-                launchIntent.SetFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
-                PendingIntentFlags pendingFlags = PendingIntentFlags.UpdateCurrent;
-                if (OperatingSystem.IsAndroidVersionAtLeast(23))
-                    pendingFlags |= PendingIntentFlags.Immutable;
+                bool canUseFullScreenIntent = true;
+                if (OperatingSystem.IsAndroidVersionAtLeast(34))
+                    canUseFullScreenIntent = manager.CanUseFullScreenIntent();
 
-                PendingIntent? pendingIntent = PendingIntent.GetActivity(
-                    context,
-                    PrintNotificationId,
-                    launchIntent,
-                    pendingFlags);
-                if (pendingIntent != null)
-                    builder.SetContentIntent(pendingIntent);
+                if (canUseFullScreenIntent)
+                {
+                    builder.SetFullScreenIntent(pendingIntent, true);
+                    Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN INTENT ATTACHED");
+                }
+                else
+                {
+                    Diagnostics.Log("BACKGROUND PRINT FULL-SCREEN INTENT NOT ALLOWED - USER ACTION REQUIRED IN SETTINGS");
+                }
             }
 
             manager.Notify(PrintNotificationId, builder.Build());

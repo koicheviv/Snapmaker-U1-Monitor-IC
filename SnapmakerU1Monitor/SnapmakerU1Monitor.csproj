@@ -18,7 +18,7 @@
 		<ApplicationId>com.companyname.snapmakeru1monitor</ApplicationId>
 
 		<ApplicationDisplayVersion>1.1.4</ApplicationDisplayVersion>
-		<ApplicationVersion>9</ApplicationVersion>
+		<ApplicationVersion>10</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
 

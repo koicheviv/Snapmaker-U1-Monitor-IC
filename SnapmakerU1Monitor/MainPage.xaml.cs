@@ -1284,6 +1284,83 @@ public partial class MainPage : ContentPage
     }
 #endif
 
+#if ANDROID
+    private static bool IsFullScreenNotificationAccessAllowed()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(34))
+            return true;
+
+        var context = Android.App.Application.Context;
+        var manager = context.GetSystemService(
+            Android.Content.Context.NotificationService)
+            as Android.App.NotificationManager;
+
+        return manager?.CanUseFullScreenIntent() ?? false;
+    }
+
+    private static string GetFullScreenNotificationSettingLabel()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(34))
+            return "Full-screen notifications: Not required";
+
+        return IsFullScreenNotificationAccessAllowed()
+            ? "Full-screen notifications: Allowed"
+            : "Enable full-screen notifications";
+    }
+
+    private async Task ManageFullScreenNotificationAccessAsync()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(34))
+        {
+            await DisplayAlertAsync(
+                "Full-screen notifications",
+                "Android does not require the separate full-screen notification access on this device.",
+                "OK");
+            return;
+        }
+
+        if (IsFullScreenNotificationAccessAllowed())
+        {
+            await DisplayAlertAsync(
+                "Full-screen notifications",
+                "Full-screen notification access is already allowed for Snapmaker U1 Monitor IC.",
+                "OK");
+            return;
+        }
+
+        try
+        {
+            var context = Android.App.Application.Context;
+            var intent = new Android.Content.Intent(
+                Android.Provider.Settings.ActionManageAppUseFullScreenIntent);
+            intent.SetData(Android.Net.Uri.Parse($"package:{context.PackageName}"));
+            intent.AddFlags(Android.Content.ActivityFlags.NewTask);
+            context.StartActivity(intent);
+
+            Diagnostics.Log("OPENED ANDROID FULL-SCREEN NOTIFICATION ACCESS SETTINGS");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException(
+                "ManageFullScreenNotificationAccessAsync",
+                ex);
+            await DisplayAlertAsync(
+                "Full-screen notifications",
+                "Android could not open the full-screen notification access settings. Open Settings > Apps > Special app access > Full-screen notifications and allow Snapmaker U1 Monitor IC.",
+                "OK");
+        }
+    }
+#else
+    private static string GetFullScreenNotificationSettingLabel() =>
+        "Full-screen notifications: Android only";
+
+    private Task ManageFullScreenNotificationAccessAsync() =>
+        DisplayAlertAsync(
+            "Full-screen notifications",
+            "This setting is available only on Android.",
+            "OK");
+#endif
+
     private async void OnSettingsClicked(
         object? sender,
         EventArgs e)
@@ -1294,6 +1371,7 @@ public partial class MainPage : ContentPage
             const string checkTestVersionOption = "Check test version (RC)";
             const string enableScreenAutoLockOption = "Enable Device Admin Auto-Lock";
             const string screenAutoLockEnabledOption = "Device Admin Auto-Lock: Enabled";
+            const string fullScreenNotificationOption = GetFullScreenNotificationSettingLabel();
             const string changeIpOption = "Change printer IP";
             const string advancedPortOption = "Moonraker port (Advanced)";
             const string languageOption = "Language";
@@ -1310,6 +1388,7 @@ public partial class MainPage : ContentPage
                 null,
                 checkVersionOption,
                 checkTestVersionOption,
+                fullScreenNotificationOption,
                 screenAutoLockOption,
                 changeIpOption,
                 advancedPortOption,
@@ -1322,6 +1401,10 @@ public partial class MainPage : ContentPage
             else if (action == checkTestVersionOption)
             {
                 await CheckOfficialMonitorReleaseAsync(includePrereleases: true);
+            }
+            else if (action == fullScreenNotificationOption)
+            {
+                await ManageFullScreenNotificationAccessAsync();
             }
             else if (action == enableScreenAutoLockOption ||
                      action == screenAutoLockEnabledOption)
