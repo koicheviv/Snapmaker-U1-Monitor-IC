@@ -392,3 +392,11 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - No APK artifact, public APK Release asset or RC2 tag was created. Commit-pinned source archive artifact ID `18138156616` was uploaded; run URL: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52503926319.
 - Service source explicitly declares Android name `com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService`, `Exported=false`, and `ForegroundServiceType=connectedDevice` via `[Service]`.
 - Corrective workflow commit `e255a5d0cff1900443db319f8862048da1715f39` now checks the fully qualified Android service name and the connectedDevice bit separately and prints the manifest tree on failure. A fresh full CI run must verify the assertion before any release.
+
+
+## 2026-12-29 — RC2 connectedDevice bit assertion corrected
+
+- CI run `52507215461` checked out workflow commit `e255a5d0cff1900443db319f8862048da1715f39`. All 22 tests passed; ARM64 build completed with zero errors/warnings; APK signing and certificate check passed.
+- The merged APK manifest dump explicitly showed service `com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService` and `foregroundServiceType=(type 0x11)0x10`. The service declaration was found, but the workflow assertion incorrectly searched for padded literal `0x00000010`, so it rejected the valid connectedDevice bit.
+- No APK traceability artifact or public Release was published; source archive was uploaded successfully. No RC2 tag was created.
+- Workflow commit `e97a061a793117c4531c16855429946b59bb3e5c` now matches the actual aapt XML-tree encoding on the foregroundServiceType line (`0x10`) rather than assuming a padded representation. Fresh CI must pass all checks before RC2 publication.
