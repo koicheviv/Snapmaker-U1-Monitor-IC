@@ -329,8 +329,12 @@ public partial class MainPage : ContentPage
             StartPrinterForegroundService();
 #endif
 
+#if ANDROID
             if (MainActivity.IsActivityResumed)
                 StartUpdateLoop();
+#else
+            StartUpdateLoop();
+#endif
         }
         catch (Exception ex)
         {
