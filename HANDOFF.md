@@ -3,16 +3,15 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable: **1.1.6** / Android `versionCode=13` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.6.
-- Preserve all earlier Releases/assets: stable `v1.1.0`, all RC releases, stable `v1.1.5` and stable `v1.1.6`. Never overwrite or replace any of them.
-- Stable 1.1.6 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.6.apk`; 21,914,338 bytes; SHA-256 `647bbaba04d7cb2d39d631404889193f24b3a5ab24ff99d6c66e6d03e608e4de`.
+- Latest stable: **1.1.7** / Android `versionCode=14` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
+- Preserve all earlier Releases/assets: stable `v1.1.0`, all RC releases, stable `v1.1.5`, `v1.1.6` and `v1.1.7`. Never overwrite or replace any of them.
+- Stable 1.1.7 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.7.apk`; 21,914,338 bytes; SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`.
 - Stable 1.1.6 includes Settings Help with editable device/app details, tap-to-expand live camera, chamber light, print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
-- Stable 1.1.6 source commit: `ea50a0d7ff0fedeaf194531e43de3a5a41c8e3dc`; the Release is a normal stable Release (`prerelease=false`).
-- Release `v1.1.6` is published as a normal stable Release (`prerelease=false`). Stable `v1.1.5` remains available for rollback.
+- Stable 1.1.7 source/workflow commit: `660ff29b49cb5c28245a718a2250c261d6399c66`; GitHub Actions run #62 succeeded and published a normal stable Release (`prerelease=false`). Stable `v1.1.6` and `v1.1.5` remain available for rollback.
 - Preserve package ID `com.companyname.snapmakeru1monitor` and signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose or commit them.
 - Build target is signed Standard Android ARM64 only; .NET MAUI `net10.0-android`. CI must run deterministic tests, build/publish with warnings as errors, and verify signature, identity, version, merged permissions, service type, `debuggable=false`, APK SHA-256 and Release asset digest.
-- Stable 1.1.6 APK traceability/build run #59 succeeded; source archive and APK artifacts remain attached to its Actions run. Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
+- Stable 1.1.7 APK traceability artifact ID `18173007387` and source archive artifact ID `18173067286` are attached to run #62: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52587504769. APK asset is 21,914,338 bytes; Release API digest verified against build SHA-256. Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
 
 ## Mandatory pre-CI gate — protect GitHub Actions usage
 - Before any push triggering Android CI, read the complete current HANDOFF.md and HISTORY.md; verify repository/branch/HEAD; review the complete diff and every changed file from beginning to end.
@@ -36,16 +35,16 @@
 - User confirmed the chamber-light button works.
 - Do not claim the new full-screen camera overlay or 15-minute post-print behavior has passed until the user tests them on the printer/phones.
 
-## Stable 1.1.6 and 1.1.7 fix
-- Stable **1.1.6** remains published and immutable: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.6.
-- Next build: **1.1.7** / Android `versionCode=14`; preserve package ID and signing certificate.
+## Stable 1.1.7 screen-lock fix
+- Stable **1.1.7** is published and immutable: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
+- Next build: **1.1.8** / Android `versionCode=15`; preserve package ID and signing certificate.
 - Cold start in an idle printer state never creates a post-print deadline or retry, regardless of persisted `screen_keep_on_released`. The latch only prevents reacquiring `KeepScreenOn`.
 - `DevicePolicyManager.LockNow()` is eligible only after a real active-print to idle transition observed during the current app session and the 15-minute post-print deadline.
 - Workflow push on `master` runs CI and publishes stable v1.1.7 after all APK checks pass; manual `workflow_dispatch` also defaults `physical_verification_confirmed=true`. Existing tag/release collision guards and APK identity/signature/digest validations remain.
 
-## Remaining hardware follow-up after stable 1.1.6
+## Remaining hardware follow-up after stable 1.1.7
 - Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.
 - Verify 15-minute KeepScreenOn release/latch, camera stop/resume at idle, and chamber-light operation remain unchanged.
-- GitHub Actions run #56 / ID `52554470854` completed SUCCESS: 22 deterministic tests passed; ARM64 build succeeded with warnings as errors; APK signing and asset SHA/size checks passed. Package ID `com.companyname.snapmakeru1monitor`; Android code `12`; signer SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
+- GitHub Actions run #62 / ID `52587504769` completed SUCCESS: deterministic tests, ARM64 build with warnings as errors, APK signing, identity/manifest checks, Release creation and asset SHA/size/digest verification passed. Package ID `com.companyname.snapmakeru1monitor`; app version `1.1.7`; Android code `14`; APK SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`; signer SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.

@@ -479,3 +479,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Run #61 / ID `52584333410` successfully passed regression tests, ARM64 build, APK signing and source archive creation for commit `fae21a0c685486f2604ad28456ea821913b43d2a`; stable publishing was skipped because the publishing step accepted only `workflow_dispatch`.
 - Corrected the workflow publishing condition so a push to `master` publishes the already-validated v1.1.7 APK directly to a new stable GitHub Release. Manual dispatch remains available with confirmation default true. Existing tag/release collision checks remain; no existing release or asset is overwritten.
 - This is a workflow-only correction; it intentionally triggers a fresh CI run. Record the final run, APK digest, source archive digest and Release URL after verification.
+
+
+## 2026-12-29 — Stable 1.1.7 published and repository download links corrected
+
+- Stable Release `v1.1.7` was created successfully from commit `660ff29b49cb5c28245a718a2250c261d6399c66`; normal stable release (`prerelease=false`): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
+- GitHub Actions run #62 / ID `52587504769` completed SUCCESS. Regression tests, Standard Android ARM64 build with warnings as errors, APK signing and identity/manifest checks passed. The publishing step created the stable Release and verified its APK asset name, size and SHA-256 digest.
+- APK `Snapmaker-U1-Monitor-IC-Android-1.1.7.apk`; 21,914,338 bytes; SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.7/Snapmaker-U1-Monitor-IC-Android-1.1.7.apk.
+- APK traceability artifact ID `18173007387`; commit-pinned source archive artifact ID `18173067286`; both are attached to https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52587504769.
+- Updated the public README download section to point to stable v1.1.7 and the exact v1.1.7 APK asset. Updated active HANDOFF current release/version/CI facts. No application source or existing Release asset was changed in this documentation correction.

@@ -6,9 +6,9 @@ An independent Android companion for **Snapmaker U1** owners. Monitor the printe
 
 ## Download
 
-**Latest stable release: [Snapmaker U1 Monitor IC v1.1.6](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.6)**
+**Latest stable release: [Snapmaker U1 Monitor IC v1.1.7](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7)**
 
-[Download the Android APK](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.6/Snapmaker-U1-Monitor-IC-Android-1.1.6.apk)
+[Download the Android APK](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.7/Snapmaker-U1-Monitor-IC-Android-1.1.7.apk)
 
 [All releases and archived test builds](https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases)
 
