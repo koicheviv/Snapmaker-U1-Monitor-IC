@@ -182,8 +182,8 @@ jobs:
           $serviceName = "com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService"
           $dumpedService = $manifestText -match [regex]::Escape($serviceName) -or
             $manifestText -match 'name="[^"]*PrinterMonitorForegroundService'
-          $connectedDeviceType = $manifestText -match "foregroundServiceType" -and
-            $manifestText -match "0x00000010"
+          # aapt xmltree prints enum attributes as e.g. (type 0x11)0x10, not 0x00000010.
+          $connectedDeviceType = $manifestText -match 'foregroundServiceType[^\r\n]*0x10(?:\s|$)'
           if (!$dumpedService -or !$connectedDeviceType) {
             $manifestTree | Write-Output
             throw "Connected-device foreground monitor service declaration/type is missing from the merged APK manifest. Expected service: $serviceName; foundService=$dumpedService; foundConnectedDeviceType=$connectedDeviceType"
