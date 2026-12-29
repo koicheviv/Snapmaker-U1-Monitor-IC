@@ -220,7 +220,7 @@ public sealed class PrinterMonitorForegroundService : Service
                 await Task.Delay(TimeSpan.FromSeconds(3), token);
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (System.OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Expected when Android destroys the service.
         }
@@ -268,7 +268,7 @@ public sealed class PrinterMonitorForegroundService : Service
 
             ObservePrinterState(state, "FOREGROUND_SERVICE", filename);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (System.OperationCanceledException) when (token.IsCancellationRequested)
         {
             throw;
         }
@@ -317,7 +317,7 @@ public sealed class PrinterMonitorForegroundService : Service
     {
         try
         {
-            Context context = Application.Context;
+            Context context = Android.App.Application.Context;
 
             if (IsLgDevice())
             {
@@ -401,7 +401,7 @@ public sealed class PrinterMonitorForegroundService : Service
     {
         try
         {
-            var power = Application.Context.GetSystemService(PowerService) as PowerManager;
+            var power = Android.App.Application.Context.GetSystemService(PowerService) as PowerManager;
             using (var wakeLock = power?.NewWakeLock(
                 WakeLockFlags.ScreenBright | WakeLockFlags.AcquireCausesWakeup,
                 "SnapmakerU1Monitor:ServiceScreen"))
