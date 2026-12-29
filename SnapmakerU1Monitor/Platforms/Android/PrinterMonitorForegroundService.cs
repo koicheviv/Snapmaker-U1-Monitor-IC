@@ -1,0 +1,280 @@
+#if ANDROID
+using System.Diagnostics;
+using Android.App;
+using Android.Content;
+using Android.Net.Wifi;
+using Android.OS;
+using Microsoft.Maui.Storage;
+
+namespace SnapmakerU1Monitor;
+
+/// <summary>
+/// Keeps printer monitoring alive while the Activity is paused. The foreground
+/// MainPage remains the sole poller while visible; this service takes over only
+/// while the Activity is not resumed.
+/// </summary>
+[Service(
+    Name = "com.companyname.snapmakeru1monitor.PrinterMonitorForegroundService",
+    Exported = false,
+    ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
+public sealed class PrinterMonitorForegroundService : Service
+{
+    private const string ChannelId = "snapmaker_printer_monitor";
+    private const int NotificationId = 2101;
+    private const string PrinterIpKey = "printer_ip";
+    private const string PrinterPortKey = "printer_port";
+    private const int DefaultPrinterPort = 7125;
+
+    private readonly PrinterService _printer = new();
+    private CancellationTokenSource? _monitorCts;
+    private Task? _monitorTask;
+    private PowerManager.WakeLock? _cpuWakeLock;
+    private WifiManager.WifiLock? _wifiLock;
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        CreateNotificationChannel();
+        AcquireMonitoringLocks();
+        Diagnostics.Log("FOREGROUND MONITOR SERVICE CREATED");
+    }
+
+    public override StartCommandResult OnStartCommand(
+        Intent? intent,
+        StartCommandFlags flags,
+        int startId)
+    {
+        try
+        {
+            StartForeground(NotificationId, BuildNotification());
+            StartMonitorLoop();
+            Diagnostics.Log("FOREGROUND MONITOR SERVICE STARTED; START_STICKY");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("PrinterMonitorForegroundService.OnStartCommand", ex);
+            StopSelf(startId);
+        }
+
+        return StartCommandResult.Sticky;
+    }
+
+    public override IBinder? OnBind(Intent? intent) => null;
+
+    public override void OnDestroy()
+    {
+        _monitorCts?.Cancel();
+        ReleaseMonitoringLocks();
+        Diagnostics.Log("FOREGROUND MONITOR SERVICE DESTROYED");
+        base.OnDestroy();
+    }
+
+    private void CreateNotificationChannel()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            return;
+
+        var manager = GetSystemService(NotificationService) as NotificationManager;
+        if (manager == null)
+            return;
+
+        var channel = new NotificationChannel(
+            ChannelId,
+            "Printer monitoring",
+            NotificationImportance.Low)
+        {
+            Description = "Keeps Snapmaker U1 printer monitoring active."
+        };
+        channel.SetShowBadge(false);
+        manager.CreateNotificationChannel(channel);
+    }
+
+    private Notification BuildNotification()
+    {
+        var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
+            ? new Notification.Builder(this, ChannelId)
+            : new Notification.Builder(this);
+
+        builder
+            .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
+            .SetContentTitle("Snapmaker U1 Monitor IC")
+            .SetContentText("Monitoring Snapmaker U1 printer")
+            .SetCategory(Notification.CategoryService)
+            .SetOngoing(true)
+            .SetOnlyAlertOnce(true);
+
+        return builder.Build();
+    }
+
+    private void AcquireMonitoringLocks()
+    {
+        try
+        {
+            var power = GetSystemService(PowerService) as PowerManager;
+            _cpuWakeLock = power?.NewWakeLock(
+                WakeLockFlags.Partial,
+                "SnapmakerU1Monitor:ServiceCpu");
+            if (_cpuWakeLock != null && !_cpuWakeLock.IsHeld)
+                _cpuWakeLock.Acquire();
+
+            var wifi = GetSystemService(WifiService) as WifiManager;
+            _wifiLock = wifi?.CreateWifiLock(
+                WifiMode.Full,
+                "SnapmakerU1Monitor:ServiceWifi");
+            if (_wifiLock != null && !_wifiLock.IsHeld)
+                _wifiLock.Acquire();
+
+            Diagnostics.Log("FOREGROUND SERVICE CPU/WIFI LOCKS ACQUIRED");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("Foreground service wake locks", ex);
+        }
+    }
+
+    private void ReleaseMonitoringLocks()
+    {
+        try
+        {
+            if (_cpuWakeLock?.IsHeld == true)
+                _cpuWakeLock.Release();
+            if (_wifiLock?.IsHeld == true)
+                _wifiLock.Release();
+            _cpuWakeLock = null;
+            _wifiLock = null;
+            Diagnostics.Log("FOREGROUND SERVICE CPU/WIFI LOCKS RELEASED");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("Release foreground service wake locks", ex);
+        }
+    }
+
+    private void StartMonitorLoop()
+    {
+        if (_monitorTask != null && !_monitorTask.IsCompleted)
+            return;
+
+        _monitorCts?.Dispose();
+        _monitorCts = new CancellationTokenSource();
+        _monitorTask = RunMonitorLoopAsync(_monitorCts.Token);
+    }
+
+    private async Task RunMonitorLoopAsync(CancellationToken token)
+    {
+        Diagnostics.Log("BACKGROUND PRINTER MONITOR LOOP STARTED");
+
+        while (!token.IsCancellationRequested)
+        {
+            // MainPage performs the normal status request while visible. This
+            // service takes over only after Android pauses the Activity.
+            if (!MainActivity.IsActivityResumed)
+                await PollPrinterInBackgroundAsync(token);
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+
+        Diagnostics.Log("BACKGROUND PRINTER MONITOR LOOP STOPPED");
+    }
+
+    private async Task PollPrinterInBackgroundAsync(CancellationToken token)
+    {
+        string ip = Preferences.Default.Get(PrinterIpKey, string.Empty);
+        int port = Preferences.Default.Get(PrinterPortKey, DefaultPrinterPort);
+
+        if (string.IsNullOrWhiteSpace(ip))
+            return;
+
+        _printer.BaseUrl = $"http://{ip}:{port}";
+        var timer = Stopwatch.StartNew();
+
+        try
+        {
+            using JsonDocument document = await _printer.GetPrinterStatusAsync(token);
+            timer.Stop();
+
+            JsonElement stateElement = document.RootElement
+                .GetProperty("result")
+                .GetProperty("status")
+                .GetProperty("print_stats")
+                .GetProperty("state");
+
+            string state = stateElement.GetString() ?? "idle";
+            Diagnostics.Log(
+                $"BACKGROUND PRINTER POLL OK; STATE={state}; ELAPSED_MS={timer.ElapsedMilliseconds}");
+
+            ObservePrinterState(state, "FOREGROUND_SERVICE");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            timer.Stop();
+            Diagnostics.Log(
+                $"BACKGROUND PRINTER POLL FAILED; ELAPSED_MS={timer.ElapsedMilliseconds}; ERROR_TYPE={ex.GetType().FullName}; MESSAGE={ex.Message}");
+        }
+    }
+
+    /// <summary>Called by MainPage for each successful foreground status response.</summary>
+    public static void ObservePrinterState(string state)
+    {
+        ObservePrinterState(state, "MAIN_PAGE");
+    }
+
+    private static void ObservePrinterState(string state, string source)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+            return;
+
+        string previous = Preferences.Default.Get("printer_last_observed_state", string.Empty);
+        Preferences.Default.Set("printer_last_observed_state", state);
+
+        if (source != "FOREGROUND_SERVICE" ||
+            string.IsNullOrWhiteSpace(previous) ||
+            IsActive(previous) ||
+            !IsActive(state))
+        {
+            return;
+        }
+
+        Diagnostics.Log(
+            $"BACKGROUND NEW PRINT DETECTED; PREVIOUS={previous}; CURRENT={state}; SOURCE={source}");
+
+        WakeDisplayForNewPrint();
+    }
+
+    private static bool IsActive(string state) =>
+        state.Equals("printing", StringComparison.OrdinalIgnoreCase) ||
+        state.Equals("paused", StringComparison.OrdinalIgnoreCase);
+
+    private static void WakeDisplayForNewPrint()
+    {
+        try
+        {
+            var power = Application.Context.GetSystemService(PowerService) as PowerManager;
+            using (var wakeLock = power?.NewWakeLock(
+                WakeLockFlags.ScreenBright | WakeLockFlags.AcquireCausesWakeup,
+                "SnapmakerU1Monitor:ServiceScreen"))
+            {
+                wakeLock?.Acquire(3000);
+            }
+
+            MainActivity.WakeDisplayForPrint();
+            Diagnostics.Log("BACKGROUND SCREEN WAKE REQUESTED BY FOREGROUND SERVICE");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.LogException("Foreground service screen wake", ex);
+        }
+    }
+}
+#endif
