@@ -2221,22 +2221,18 @@ public partial class MainPage : ContentPage
                 }
                 else
                 {
-                    // Start a deterministic idle timer only if this idle session
-                    // has not already released KeepScreenOn. The persisted latch
-                    // survives app restarts and must not be reset by reopening.
-                    _screenLockRetryPending = _keepScreenOnReleased;
-                    DateTime initialIdleUtc = DateTime.UtcNow;
-                    _screenLockAtUtc =
-                        ScreenLockSchedule.GetInitialIdleDeadlineUtc(
-                            initialIdleUtc,
-                            _keepScreenOnReleased);
-
-                    keepScreenOn = !_keepScreenOnReleased;
+                    // A cold start in an idle printer state is not a print-to-idle
+                    // transition in this session. Never schedule LockNow here.
+                    // The persisted latch still prevents KeepScreenOn from being
+                    // reacquired until a real new print starts.
+                    _screenLockRetryPending = false;
+                    _screenLockAtUtc = ScreenLockSchedule.GetColdStartIdleDeadlineUtc();
+                    keepScreenOn = false;
 
                     Diagnostics.Log(
                         _keepScreenOnReleased
-                            ? "INITIAL IDLE STATE - PERSISTED KEEP_SCREEN_ON RELEASE RETAINED"
-                            : "INITIAL NON-PRINTING STATE - 15 MINUTE TIMER STARTED");
+                            ? "INITIAL IDLE STATE - PERSISTED KEEP_SCREEN_ON RELEASE RETAINED; NO LOCK SCHEDULED"
+                            : "INITIAL IDLE STATE - NO POST-PRINT LOCK SCHEDULED");
                 }
             }
             else if (printIsActive)

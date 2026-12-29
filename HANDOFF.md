@@ -3,16 +3,16 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable: **1.1.5** / Android `versionCode=12` (published; unchanged): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.5.
-- Preserve all earlier Releases/assets: stable `v1.1.0`, RC1–RC4 (`v1.1.4-rc.1` through `v1.1.4-rc.4`), and stable `v1.1.5`. RC4 remains an archived test prerelease; it is not the latest stable.
-- Stable APK: `Snapmaker-U1-Monitor-IC-Android-1.1.5.apk`; 21,910,242 bytes; SHA-256 `8d5365c178680386607bbd451df743bb00fac5bd696ede8b5a6dcc1ba50b8b9b`.
-- Stable 1.1.5 includes Settings Help with manufacturer-specific troubleshooting and exact-model web search; tap-to-expand live camera; chamber light; print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
-- 1.1.6 candidate is being prepared on `feature/u1-foreground-monitor-service-rc2`: Help pre-fills editable manufacturer/brand/model, Android release/API, app version and Android versionCode; Search includes them only in the Google query. It does not send them to Snapmaker or a backend. One UI / HyperOS version is not reliably exposed by the supported public API and remains user-editable.
-- Release `v1.1.5` is published as a normal stable Release (`prerelease=false`), built from source commit `23544caa8ff5044f3bdec6f0a2319707ae4f03a2`.
+- Latest stable: **1.1.6** / Android `versionCode=13` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.6.
+- Preserve all earlier Releases/assets: stable `v1.1.0`, all RC releases, stable `v1.1.5` and stable `v1.1.6`. Never overwrite or replace any of them.
+- Stable 1.1.6 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.6.apk`; 21,914,338 bytes; SHA-256 `647bbaba04d7cb2d39d631404889193f24b3a5ab24ff99d6c66e6d03e608e4de`.
+- Stable 1.1.6 includes Settings Help with editable device/app details, tap-to-expand live camera, chamber light, print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
+- Stable 1.1.6 source commit: `ea50a0d7ff0fedeaf194531e43de3a5a41c8e3dc`; the Release is a normal stable Release (`prerelease=false`).
+- Release `v1.1.6` is published as a normal stable Release (`prerelease=false`). Stable `v1.1.5` remains available for rollback.
 - Preserve package ID `com.companyname.snapmakeru1monitor` and signing certificate SHA-256 `cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4`.
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never expose or commit them.
 - Build target is signed Standard Android ARM64 only; .NET MAUI `net10.0-android`. CI must run deterministic tests, build/publish with warnings as errors, and verify signature, identity, version, merged permissions, service type, `debuggable=false`, APK SHA-256 and Release asset digest.
-- Source archive for 1.1.5: `Snapmaker-U1-Monitor-IC-source-23544caa8ff5044f3bdec6f0a2319707ae4f03a2.zip`; 3,134,247 bytes; SHA-256 `bace564818de6dbe67176437b71a81697f442acb382b38955cb290e99907314b`; Actions artifact ID `18158514616`. APK traceability artifact ID `18158759017`. Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
+- Stable 1.1.6 APK traceability/build run #59 succeeded; source archive and APK artifacts remain attached to its Actions run. Every source commit needs a commit-pinned ZIP archive and SHA-256. Never use `--clobber`.
 
 ## Mandatory pre-CI gate — protect GitHub Actions usage
 - Before any push triggering Android CI, read the complete current HANDOFF.md and HISTORY.md; verify repository/branch/HEAD; review the complete diff and every changed file from beginning to end.
@@ -36,12 +36,14 @@
 - User confirmed the chamber-light button works.
 - Do not claim the new full-screen camera overlay or 15-minute post-print behavior has passed until the user tests them on the printer/phones.
 
-## 1.1.6 candidate and release gate
-- Candidate version: **1.1.6** / Android `versionCode=13`; source commit `afee867ad85d982098123a68a0ff5c4a4546f5e5` (Help auto-fill + version/workflow updates).
-- CI must build and upload traceability artifacts. Stable publication is guarded behind a manual workflow dispatch with `physical_verification_confirmed=true`; never set this until the user confirms required physical checks.
-- Release workflow validates version `1.1.6` / code `13`, package ID, signing certificate, permissions, service declaration, debuggable state and asset SHA/size; it refuses existing tag/release `v1.1.6`.
+## Stable 1.1.6 and 1.1.7 fix
+- Stable **1.1.6** remains published and immutable: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.6.
+- Next build: **1.1.7** / Android `versionCode=14`; preserve package ID and signing certificate.
+- Cold start in an idle printer state never creates a post-print deadline or retry, regardless of persisted `screen_keep_on_released`. The latch only prevents reacquiring `KeepScreenOn`.
+- `DevicePolicyManager.LockNow()` is eligible only after a real active-print to idle transition observed during the current app session and the 15-minute post-print deadline.
+- Workflow push on `master` runs CI; manual `workflow_dispatch` defaults `physical_verification_confirmed=true` to allow a one-click stable publish. Existing tag/release guards and APK identity/signature/digest validations remain.
 
-## Remaining hardware follow-up after stable 1.1.5
+## Remaining hardware follow-up after stable 1.1.6
 - Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.

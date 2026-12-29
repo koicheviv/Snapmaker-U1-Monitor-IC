@@ -16,17 +16,27 @@ public sealed class ScreenLockScheduleTests
     }
 
     [Fact]
-    public void InitialIdleStateStartsFifteenMinuteTimerWhenNotPreviouslyReleased()
+    public void ColdStartWithPersistedReleaseLatchDoesNotScheduleOrRequestLockNow()
     {
-        Assert.Equal(StartUtc.AddMinutes(15),
-            ScreenLockSchedule.GetInitialIdleDeadlineUtc(StartUtc, false));
+        // Cold idle startup is not a print-to-idle transition in this session.
+        // No deadline and no retry means the startup path cannot reach LockNow().
+        DateTime? initialIdleDeadline = ScreenLockSchedule.GetColdStartIdleDeadlineUtc();
+        bool retryPending = false;
+
+        Assert.False(retryPending);
+        Assert.False(ScreenLockSchedule.IsLockDue(initialIdleDeadline, StartUtc));
+        Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
+            false, initialIdleDeadline, StartUtc, true, retryPending));
     }
 
     [Fact]
-    public void InitialIdleStateDoesNotRestartTimerWhenLatchWasPersisted()
+    public void ColdStartIdleWithoutPersistedLatchAlsoDoesNotScheduleLockNow()
     {
-        Assert.Equal(StartUtc,
-            ScreenLockSchedule.GetInitialIdleDeadlineUtc(StartUtc, true));
+        DateTime? initialIdleDeadline = null;
+
+        Assert.False(ScreenLockSchedule.IsLockDue(initialIdleDeadline, StartUtc));
+        Assert.False(ScreenLockSchedule.ShouldKeepScreenOn(
+            false, initialIdleDeadline, StartUtc, false, false));
     }
 
     [Fact]

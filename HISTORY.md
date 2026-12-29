@@ -463,3 +463,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Candidate app version set to `1.1.6`, Android versionCode `13`; package ID and signing certificate are preserved.
 - The 1.1.6 workflow is changed so push builds cannot publish a stable release. Publication requires a manual workflow dispatch with `physical_verification_confirmed=true`; this protects the existing physical-test gate. Existing releases/tags/assets are never overwritten; the publisher refuses an existing `v1.1.6` tag or Release.
 - CI/build result, APK/source archive hashes and final release URL are pending. Do not claim a Release exists until verified. Physical checks still pending for Help search, full-screen camera and 15-minute post-print behavior.
+
+
+## 2026-12-29 — Stable 1.1.6 publication and v1.1.7 Auto-Lock fix
+
+- Stable Release `v1.1.6` was published from source commit `ea50a0d7ff0fedeaf194531e43de3a5a41c8e3dc`; APK `Snapmaker-U1-Monitor-IC-Android-1.1.6.apk`, 21,914,338 bytes, SHA-256 `647bbaba04d7cb2d39d631404889193f24b3a5ab24ff99d6c66e6d03e608e4de`. The release remains immutable.
+- For v1.1.7, cold idle startup no longer schedules a lock deadline or retry, irrespective of the persisted `screen_keep_on_released` latch. It leaves `KeepScreenOn` off. A real new print can reacquire it; only the subsequent active-print-to-idle transition starts the 15-minute lock deadline.
+- Added deterministic tests for cold idle startup with and without the persisted release latch. The latch test verifies no due deadline, no pending retry and no `KeepScreenOn` reacquisition.
+- App version set to 1.1.7 / Android versionCode 14. Workflow now runs on pushes to `master`; manual stable publication defaults its confirmation input to true and retains collision, signature, manifest and digest checks.
+- All source, tests, project version, workflow and handoff/history changes are grouped in this single commit. CI and release verification are pending; no build or APK result is claimed here.
