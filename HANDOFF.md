@@ -3,7 +3,8 @@
 > **Rule #1:** Before any GitHub inspection, code change, build or release, read this entire file and the entire HISTORY.md from first to last line. Only then verify the live repository, branch, HEAD, workflows and Releases. Never rely on summaries or old chat state.
 
 ## Current release state
-- Latest stable: **1.1.7** / Android `versionCode=14` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
+- Current and retained stable version: **1.1.7** / Android `versionCode=14` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
+- **USER DECISION — VERSION FROZEN:** remain on stable v1.1.7. Do not start v1.1.8, increment versionCode, modify application code, or create another release unless the user explicitly requests it. Treat v1.1.7 as the active baseline.
 - Preserve all earlier Releases/assets: stable `v1.1.0`, all RC releases, stable `v1.1.5`, `v1.1.6` and `v1.1.7`. Never overwrite or replace any of them.
 - Stable 1.1.7 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.7.apk`; 21,914,338 bytes; SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`.
 - Stable 1.1.6 includes Settings Help with editable device/app details, tap-to-expand live camera, chamber light, print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
@@ -37,13 +38,13 @@
 
 ## Stable 1.1.7 screen-lock fix
 - Stable **1.1.7** is published and immutable: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
-- Next build: **1.1.8** / Android `versionCode=15`; preserve package ID and signing certificate.
+- No next build is planned. Keep v1.1.7 / versionCode 14 unchanged until the user explicitly authorizes a new version.
 - Cold start in an idle printer state never creates a post-print deadline or retry, regardless of persisted `screen_keep_on_released`. The latch only prevents reacquiring `KeepScreenOn`.
 - `DevicePolicyManager.LockNow()` is eligible only after a real active-print to idle transition observed during the current app session and the 15-minute post-print deadline.
 - Workflow push on `master` runs CI and publishes stable v1.1.7 after all APK checks pass; manual `workflow_dispatch` also defaults `physical_verification_confirmed=true`. Existing tag/release collision guards and APK identity/signature/digest validations remain.
 
-## Remaining hardware follow-up after stable 1.1.7
-- Verify Help's exact-model search and the new full-screen camera view on physical devices; note these have not yet been confirmed by the user.
+## Remaining hardware follow-up / maintenance while v1.1.7 is frozen
+- Optional physical verification only: Help's exact-model search and the new full-screen camera view have not yet been confirmed by the user. Do not create a new build for these checks unless the user explicitly requests changes.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.
 - Verify 15-minute KeepScreenOn release/latch, camera stop/resume at idle, and chamber-light operation remain unchanged.

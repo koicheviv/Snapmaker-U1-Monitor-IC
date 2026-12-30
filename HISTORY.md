@@ -488,3 +488,11 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - APK `Snapmaker-U1-Monitor-IC-Android-1.1.7.apk`; 21,914,338 bytes; SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`. Direct download: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/download/v1.1.7/Snapmaker-U1-Monitor-IC-Android-1.1.7.apk.
 - APK traceability artifact ID `18173007387`; commit-pinned source archive artifact ID `18173067286`; both are attached to https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/actions/runs/52587504769.
 - Updated the public README download section to point to stable v1.1.7 and the exact v1.1.7 APK asset. Updated active HANDOFF current release/version/CI facts. No application source or existing Release asset was changed in this documentation correction.
+
+
+## 2026-12-30 — User freezes stable version at v1.1.7
+
+- User explicitly instructed: record the project state in the project files and remain on this version.
+- Stable baseline remains `v1.1.7`, Android `versionCode=14`, Release `https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7`.
+- Do not start v1.1.8, increment the version code, change application code, or create another release unless the user explicitly authorizes it. Treat v1.1.7 as the active frozen baseline.
+- README, HANDOFF and HISTORY already point to and document stable v1.1.7. This entry and the HANDOFF freeze note record the user's version decision. Documentation-only change; no Android build or Release is triggered.
