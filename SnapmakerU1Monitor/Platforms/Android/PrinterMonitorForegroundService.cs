@@ -78,6 +78,19 @@ public sealed class PrinterMonitorForegroundService : Service
 
     public override IBinder? OnBind(Intent? intent) => null;
 
+    public override void OnTaskRemoved(Intent? rootIntent)
+    {
+        Diagnostics.Log("RECENTS TASK REMOVED - STOPPING BACKGROUND MONITOR SERVICE");
+
+        // OnTaskRemoved is not called when the user simply presses Home.
+        // Explicitly stop the sticky service when its launcher task is swiped away.
+        if (OperatingSystem.IsAndroidVersionAtLeast(24))
+            StopForeground(StopForegroundFlags.Remove);
+
+        StopSelf();
+        base.OnTaskRemoved(rootIntent);
+    }
+
     public override void OnDestroy()
     {
         _monitorCts?.Cancel();
