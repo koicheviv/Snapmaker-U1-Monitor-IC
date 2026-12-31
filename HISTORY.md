@@ -496,3 +496,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Stable baseline remains `v1.1.7`, Android `versionCode=14`, Release `https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7`.
 - Do not start v1.1.8, increment the version code, change application code, or create another release unless the user explicitly authorizes it. Treat v1.1.7 as the active frozen baseline.
 - README, HANDOFF and HISTORY already point to and document stable v1.1.7. This entry and the HANDOFF freeze note record the user's version decision. Documentation-only change; no Android build or Release is triggered.
+
+## 2026-12-31 — Cross-app Recent Apps task-stop candidate (1.1.8 / code 15)
+
+- User explicitly requested the same lifecycle rule in Snapmaker U1 Monitor IC, Bambu P1S Monitor IC and Monitor-IC-HOME: pressing Home leaves background monitoring active; swiping the app task from Recent Apps stops the foreground monitoring service.
+- Created isolated branch feature/u1-stop-monitor-on-task-removed from the protected stable 1.1.7 baseline. Stable v1.1.7 / versionCode 14, its tag, APK and all existing Releases/assets remain unchanged.
+- Bumped the candidate to 1.1.8 / Android versionCode 15 before source changes. Version commit: aa3962eccf3e370c29a681c3f23f5cb282483067.
+- Added PrinterMonitorForegroundService.OnTaskRemoved(): log task removal, remove the foreground notification on Android 7.0+ and call StopSelf(). Existing OnDestroy() cancels the 3-second background polling loop and releases CPU/Wi-Fi locks. Home does not remove the task, so the existing service/background monitoring remains active.
+- Service implementation commit: 2e154363960298f5046016328114e6e1b119a05f. No manifest permission, polling cadence, notification policy, screen-wake logic, or printer protocol was changed.
+- Candidate source is not built, signed, installed or physically verified. No GitHub Actions run, tag, Release, APK asset or source archive was created. Stable v1.1.7 remains immutable.
