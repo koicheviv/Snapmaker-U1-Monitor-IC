@@ -4,7 +4,7 @@
 
 ## Current release state
 - Current and retained stable version: **1.1.7** / Android `versionCode=14` (published; immutable): https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
-- **USER DECISION — VERSION FROZEN:** remain on stable v1.1.7. Do not start v1.1.8, increment versionCode, modify application code, or create another release unless the user explicitly requests it. Treat v1.1.7 as the active baseline.
+- **USER DECISION — STABLE BASELINE PROTECTED:** published v1.1.7 / versionCode 14 remains immutable. On 2026-12-31 the user explicitly authorized one narrowly scoped candidate change across all three monitor apps: stop background monitoring when the launcher task is swiped from Recent Apps, while keeping it active after Home. Only this isolated candidate branch may move to 1.1.8 / code15; do not merge or publish without a separate explicit request.
 - Preserve all earlier Releases/assets: stable `v1.1.0`, all RC releases, stable `v1.1.5`, `v1.1.6` and `v1.1.7`. Never overwrite or replace any of them.
 - Stable 1.1.7 APK: `Snapmaker-U1-Monitor-IC-Android-1.1.7.apk`; 21,914,338 bytes; SHA-256 `74367d0086af3b6b5fa3322762180f856d15acd73a484aab8f80d750480168b4`.
 - Stable 1.1.6 includes Settings Help with editable device/app details, tap-to-expand live camera, chamber light, print-start wake and background monitoring. The in-app RC updater remains removed; manual Check version is stable-only.
@@ -24,7 +24,7 @@
 
 ## Active scope and architecture
 - Standard Android only. Do not touch LG G2 or Spool Loader source, assets or workflows.
-- Foreground Android service uses `connectedDevice`, `START_STICKY`, ongoing low-importance notification, Partial WakeLock and Wi-Fi lock; MainPage owns foreground 3-second polling and the service takes over while the Activity is paused. Never run two polling loops simultaneously.
+- Foreground Android service uses `connectedDevice`, `START_STICKY`, ongoing low-importance notification, Partial WakeLock and Wi-Fi lock; MainPage owns foreground 3-second polling and the service takes over while the Activity is paused. Never run two polling loops simultaneously. `OnTaskRemoved()` removes the foreground notification and calls `StopSelf()` when the task is swiped from Recent Apps; pressing Home does not remove the task, so background monitoring remains active.
 - A background printing/paused transition posts a high-importance notification with a MainActivity PendingIntent and optional Full-Screen Intent. Android 14+ uses `CanUseFullScreenIntent()` and the Special App Access route; normal-notification tap-to-open remains the fallback.
 - `MainActivity` is SingleTop and consumes `wake_for_print`; ShowWhenLocked / TurnScreenOn apply during printing. MainPage owns the 15-minute post-print KeepScreenOn release/latch.
 - No `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, location, camera, media or storage permissions. No Nearby Wi-Fi/location runtime prompt.
@@ -38,13 +38,13 @@
 
 ## Stable 1.1.7 screen-lock fix
 - Stable **1.1.7** is published and immutable: https://github.com/koicheviv/Snapmaker-U1-Monitor-IC/releases/tag/v1.1.7.
-- No next build is planned. Keep v1.1.7 / versionCode 14 unchanged until the user explicitly authorizes a new version.
+- Stable v1.1.7 / versionCode 14 remains unchanged. The sole explicitly authorized candidate is isolated on `feature/u1-stop-monitor-on-task-removed`, version 1.1.8 / code15; it contains only the Recent Apps task-removal stop behavior. Do not merge/publish it until local build and physical checks pass and the user separately requests publication.
 - Cold start in an idle printer state never creates a post-print deadline or retry, regardless of persisted `screen_keep_on_released`. The latch only prevents reacquiring `KeepScreenOn`.
 - `DevicePolicyManager.LockNow()` is eligible only after a real active-print to idle transition observed during the current app session and the 15-minute post-print deadline.
 - Workflow push on `master` runs CI and publishes stable v1.1.7 after all APK checks pass; manual `workflow_dispatch` also defaults `physical_verification_confirmed=true`. Existing tag/release collision guards and APK identity/signature/digest validations remain.
 
 ## Remaining hardware follow-up / maintenance while v1.1.7 is frozen
-- Optional physical verification only: Help's exact-model search and the new full-screen camera view have not yet been confirmed by the user. Do not create a new build for these checks unless the user explicitly requests changes.
+- Candidate branch HEAD: `2e154363960298f5046016328114e6e1b119a05f`; version bump commit `aa3962eccf3e370c29a681c3f23f5cb282483067`; task-removal implementation commit `2e154363960298f5046016328114e6e1b119a05f`. The candidate has not been built, installed or physically tested. No tag or Release was created.
 - During an active print, tap the camera image; verify it fills the app display, keeps updating, closes by button and Android Back, and resumes the normal monitor screen.
 - On each phone, verify background printer polling / ONLINE after unlock and no duplicate notifications or polling.
 - Verify 15-minute KeepScreenOn release/latch, camera stop/resume at idle, and chamber-light operation remain unchanged.
