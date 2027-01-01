@@ -505,3 +505,12 @@ The historical workflow `.github/workflows/publish-spool-loader-0.3.7.yml` conta
 - Added PrinterMonitorForegroundService.OnTaskRemoved(): log task removal, remove the foreground notification on Android 7.0+ and call StopSelf(). Existing OnDestroy() cancels the 3-second background polling loop and releases CPU/Wi-Fi locks. Home does not remove the task, so the existing service/background monitoring remains active.
 - Service implementation commit: 2e154363960298f5046016328114e6e1b119a05f. No manifest permission, polling cadence, notification policy, screen-wake logic, or printer protocol was changed.
 - Candidate source is not built, signed, installed or physically verified. No GitHub Actions run, tag, Release, APK asset or source archive was created. Stable v1.1.7 remains immutable.
+
+## 2027-01-01 - 1.1.8 / code 15 local build and Recent Apps check
+
+- Built 1.1.8 / code 15 locally from branch feature/u1-stop-monitor-on-task-removed in C:\Dev\Snapmaker-U1-Monitor-IC-1.1.8. The command sequence runs dotnet test first and publishes only if it succeeds; the APK was published.
+- The first APK was signed with the .NET default debug key (112b73084b14cafe48540d20775cb4b930fa3af71a2b8f7a46fca6b77f3e4fa2). Android rejected it with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Nothing was uninstalled.
+- Re-signed it with the established key: Snapmaker-U1-Monitor-IC-Android-1.1.8.apk, 21,914,338 bytes, SHA-256 0e9a64fbe40f295da3d9a56d0568e821dbd832b9c1f659b558042bf5539233a0, signer cf8237a620c1ba9b14c1a49c03346396cfe2655af3939dee420603821db8b9b4.
+- After pressing Home (11:21:23), adb dumpsys showed PrinterMonitorForegroundService with isForeground=true. After swiping from Recent Apps (11:21:38), the ServiceRecord was gone while pid 16553 was still alive.
+- The installed versionName was not separately read back from the phone in this entry. Notification disappearance, camera, light, print-start wake and the 15-minute policy were not recorded as verified.
+- No source code, tag or Release was changed. Stable v1.1.7 remains immutable.
